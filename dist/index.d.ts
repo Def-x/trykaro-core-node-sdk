@@ -452,6 +452,10 @@ interface PaymentGatewayInfo {
     gateway: string;
     label: string;
     isPhonePe: boolean;
+    isCashfree: boolean;
+    isPaytm: boolean;
+    isPayU: boolean;
+    isRedirect: boolean;
     isRazorpay: boolean;
     isStripe: boolean;
     stripePublishableKey: string;

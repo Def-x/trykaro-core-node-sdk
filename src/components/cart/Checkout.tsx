@@ -118,6 +118,7 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,
@@ -453,6 +454,8 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
     try {
       const redirectUrl =
         res?.redirect_url ||
+        res?.phonepe_redirect_url ||
+        res?.paytm_redirect_url ||
         res?.url ||
         res?.redirectUrl ||
         res?.data?.instrumentResponse?.redirectInfo?.url ||
@@ -558,13 +561,14 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
       return;
     }
 
-    if (isPhonePeGateway) {
+    if (isRedirectGateway) {
       try {
         setIsPlacingOrder(true);
-        const createOrderFn =
-          actions?.createPhonePeOrder ||
-          actions?.createCartPayment ||
-          actions?.createRazorOrder;
+        const createOrderFn = isPhonePeGateway
+          ? actions?.createPhonePeOrder ||
+            actions?.createCartPayment ||
+            actions?.createRazorOrder
+          : actions?.createCartPayment || actions?.createRazorOrder;
 
         if (createOrderFn) {
           const orderResponse = await createOrderFn(cart.id);
@@ -605,10 +609,10 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
 
           onPhonePeHandler(orderResponse);
         } else {
-          toast?.error?.("PhonePe payment action not configured");
+          toast?.error?.(`${paymentGatewayLabel} payment action not configured`);
         }
       } catch (err: any) {
-        console.error("Failed to create PhonePe order:", err);
+        console.error(`Failed to create ${paymentGatewayLabel} order:`, err);
         const errorMsg = err?.data?.error || err?.message;
         if (errorMsg && typeof errorMsg === "string") {
           toast?.error?.(errorMsg);
@@ -661,6 +665,15 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
           metaOverrides: { source: "checkout" },
         });
         trackMetaAddPaymentInfo(cart);
+
+        if (
+          orderResponse?.redirect_url ||
+          orderResponse?.phonepe_redirect_url ||
+          orderResponse?.paytm_redirect_url
+        ) {
+          onPhonePeHandler(orderResponse);
+          return;
+        }
 
         onRazorPayHandler(orderResponse);
       } else {
@@ -948,8 +961,8 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
                 <h2 className="font-serif italic text-3xl text-[var(--core-primary)] tracking-tight">
                   {isRedirectingOrder
                     ? "Payment Successful!"
-                    : isPhonePeGateway
-                      ? "Redirecting to PhonePe…"
+                    : isRedirectGateway
+                      ? `Redirecting to ${paymentGatewayLabel}…`
                       : "Processing your payment"}
                 </h2>
                 <div className="w-12 h-[1px] bg-[var(--core-secondary)] mx-auto opacity-50"></div>
@@ -959,8 +972,8 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
                 <p className="font-[var(--font-medium)] text-[#2d2d2d] text-base">
                   {isRedirectingOrder
                     ? "Redirecting to your order details..."
-                    : isPhonePeGateway
-                      ? "Redirecting you to PhonePe to complete your payment securely."
+                    : isRedirectGateway
+                      ? `Redirecting you to ${paymentGatewayLabel} to complete your payment securely.`
                       : `We're finalizing your order with ${paymentGatewayLabel}.`}
                 </p>
                 <p className="font-[var(--font-regular)] text-[#8c92a4] text-sm leading-relaxed">

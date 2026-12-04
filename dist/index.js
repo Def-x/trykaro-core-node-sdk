@@ -798,15 +798,23 @@ function usePaymentGateway() {
   const rawPaymentGateway = isRegionBased && activeRegion?.payment_gateway || orgPaymentConfig?.mode || orgPaymentConfig?.gateway || "";
   const paymentGateway = String(rawPaymentGateway || "razorpay").toLowerCase();
   const isStripeGateway = paymentGateway === "stripe";
-  const isPhonePeGateway = paymentGateway === "phonepe" || paymentGateway === "phone_pe" || paymentGateway === "phonepe_pg" || paymentGateway === "phone-pe";
-  const isRazorpayGateway = !isStripeGateway && !isPhonePeGateway;
+  const isPhonePeGateway = paymentGateway === "phonepe" || paymentGateway === "phone_pe" || paymentGateway === "phonepe_pg" || paymentGateway === "phone-pe" || paymentGateway === "phonepg";
+  const isCashfreeGateway = paymentGateway === "cashfree";
+  const isPaytmGateway = paymentGateway === "paytm";
+  const isPayUGateway = paymentGateway === "payu" || paymentGateway === "pay_u" || paymentGateway === "pay-u";
+  const isRedirectGateway = isPhonePeGateway || isCashfreeGateway || isPaytmGateway || isPayUGateway;
+  const isRazorpayGateway = !isStripeGateway && !isRedirectGateway;
   const stripePublishableKey = (isRegionBased ? paymentConfig?.stripe_publishable_key : null) ?? orgPaymentConfig?.stripe_publishable_key ?? orgPaymentConfig?.publishable_key ?? "";
   const razorpayKeyId = (isRegionBased ? paymentConfig?.razor_pay_key_id : null) ?? orgPaymentConfig?.razor_pay_key_id ?? orgPaymentConfig?.key_id ?? "";
-  const paymentGatewayLabel = isPhonePeGateway ? "PhonePe" : isStripeGateway ? "Stripe" : isRazorpayGateway ? "Razorpay" : paymentGateway ? paymentGateway.charAt(0).toUpperCase() + paymentGateway.slice(1).replace(/_/g, " ") : "Razorpay";
+  const paymentGatewayLabel = isPhonePeGateway ? "PhonePe" : isCashfreeGateway ? "Cashfree" : isPaytmGateway ? "Paytm" : isPayUGateway ? "PayU" : isStripeGateway ? "Stripe" : isRazorpayGateway ? "Razorpay" : paymentGateway ? paymentGateway.charAt(0).toUpperCase() + paymentGateway.slice(1).replace(/_/g, " ") : "Razorpay";
   return {
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isCashfree: isCashfreeGateway,
+    isPaytm: isPaytmGateway,
+    isPayU: isPayUGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,
@@ -907,6 +915,7 @@ var FastCheckoutDrawer = ({
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,
@@ -1368,10 +1377,10 @@ var FastCheckoutDrawer = ({
       const rawUserId = auth?.userId ?? auth?.user?.id ?? null;
       const userId = rawUserId != null ? String(rawUserId) : null;
       const currency = config?.currency ?? "INR";
-      if (isPhonePeGateway) {
-        const createOrderFn = actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder;
+      if (isRedirectGateway) {
+        const createOrderFn = isPhonePeGateway ? actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder : actions?.createCartPayment || actions?.createRazorOrder;
         if (!createOrderFn) {
-          toast?.error?.("PhonePe action not configured");
+          toast?.error?.(`${paymentGatewayLabel} action not configured`);
           setIsPlacingOrder(false);
           return;
         }
@@ -1399,26 +1408,27 @@ var FastCheckoutDrawer = ({
         trackAddPaymentInfo({
           userId,
           cart,
-          paymentType: "PhonePe",
+          paymentType: paymentGatewayLabel,
           currency,
           metaOverrides: { source: "fast_checkout" }
         });
         trackMetaAddPaymentInfo(cart);
-        const redirectUrl = orderRes?.redirect_url || orderRes?.url || orderRes?.redirectUrl || orderRes?.data?.instrumentResponse?.redirectInfo?.url || orderRes?.data?.redirectUrl;
+        const redirectUrl = orderRes?.redirect_url || orderRes?.phonepe_redirect_url || orderRes?.paytm_redirect_url || orderRes?.url || orderRes?.redirectUrl || orderRes?.data?.instrumentResponse?.redirectInfo?.url || orderRes?.data?.redirectUrl;
         if (redirectUrl) {
           if (typeof window !== "undefined") {
             try {
               sessionStorage.setItem(
-                "defx_phonepe_pending",
+                isPhonePeGateway ? "defx_phonepe_pending" : "defx_payment_pending",
                 JSON.stringify({
                   cartId: cart.id,
                   paymentId: orderRes?.id || orderRes?.cart_payment_id || null,
                   orderId: orderRes?.order_id || null,
+                  provider: orderRes?.provider || paymentGateway,
                   timestamp: Date.now()
                 })
               );
             } catch (e) {
-              console.warn("Failed to store phonepe session:", e);
+              console.warn("Failed to store payment session:", e);
             }
           }
           window.location.href = redirectUrl;
@@ -1434,7 +1444,7 @@ var FastCheckoutDrawer = ({
           router.replace(`/account/orders/${orderRes.order_id}`);
           return;
         }
-        toast?.error?.("Could not initialize PhonePe payment redirect");
+        toast?.error?.(`Could not initialize ${paymentGatewayLabel} payment redirect`);
         setIsPlacingOrder(false);
         return;
       }
@@ -1449,6 +1459,11 @@ var FastCheckoutDrawer = ({
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Payment order creation failed");
           setIsPlacingOrder(false);
+          return;
+        }
+        const fallbackRedirectUrl = orderRes?.redirect_url || orderRes?.phonepe_redirect_url || orderRes?.paytm_redirect_url;
+        if (fallbackRedirectUrl) {
+          window.location.href = fallbackRedirectUrl;
           return;
         }
         trackBeginCheckout({
@@ -2272,7 +2287,7 @@ var FastCheckoutDrawer = ({
                         paymentGatewayLabel,
                         " Secure Payment"
                       ] }),
-                      /* @__PURE__ */ jsx("p", { className: "text-[11px] text-gray-500", children: isPhonePeGateway ? "UPI (GPay, PhonePe, Paytm), Cards, NetBanking" : isRazorpayGateway ? "UPI, Cards, Wallets, NetBanking" : "Direct Gateway Checkout" })
+                      /* @__PURE__ */ jsx("p", { className: "text-[11px] text-gray-500", children: isPhonePeGateway ? "UPI (GPay, PhonePe, Paytm), Cards, NetBanking" : isRedirectGateway || isRazorpayGateway ? "UPI, Cards, Wallets, NetBanking" : "Direct Gateway Checkout" })
                     ] })
                   ] }),
                   /* @__PURE__ */ jsx("span", { className: "text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full", children: "Instant" })
@@ -6040,6 +6055,7 @@ var OrderInfo = ({
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,
@@ -6311,7 +6327,7 @@ var OrderInfo = ({
   };
   const onPhonePeHandler = (res) => {
     try {
-      const redirectUrl = res?.redirect_url || res?.url || res?.redirectUrl || res?.data?.instrumentResponse?.redirectInfo?.url || res?.data?.redirectUrl;
+      const redirectUrl = res?.redirect_url || res?.phonepe_redirect_url || res?.paytm_redirect_url || res?.url || res?.redirectUrl || res?.data?.instrumentResponse?.redirectInfo?.url || res?.data?.redirectUrl;
       if (redirectUrl) {
         if (typeof window !== "undefined") {
           try {
@@ -6394,10 +6410,10 @@ var OrderInfo = ({
       setShowStripeForm(true);
       return;
     }
-    if (isPhonePeGateway) {
+    if (isRedirectGateway) {
       try {
         setIsPlacingOrder(true);
-        const createOrderFn = actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder;
+        const createOrderFn = isPhonePeGateway ? actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder : actions?.createCartPayment || actions?.createRazorOrder;
         if (createOrderFn) {
           const orderResponse = await createOrderFn(cart.id);
           if (orderResponse?.serverError) {
@@ -6431,10 +6447,10 @@ var OrderInfo = ({
           trackMetaAddPaymentInfo(cart);
           onPhonePeHandler(orderResponse);
         } else {
-          toast?.error?.("PhonePe payment action not configured");
+          toast?.error?.(`${paymentGatewayLabel} payment action not configured`);
         }
       } catch (err) {
-        console.error("Failed to create PhonePe order:", err);
+        console.error(`Failed to create ${paymentGatewayLabel} order:`, err);
         const errorMsg = err?.data?.error || err?.message;
         if (errorMsg && typeof errorMsg === "string") {
           toast?.error?.(errorMsg);
@@ -6480,6 +6496,10 @@ var OrderInfo = ({
           metaOverrides: { source: "checkout" }
         });
         trackMetaAddPaymentInfo(cart);
+        if (orderResponse?.redirect_url || orderResponse?.phonepe_redirect_url || orderResponse?.paytm_redirect_url) {
+          onPhonePeHandler(orderResponse);
+          return;
+        }
         onRazorPayHandler(orderResponse);
       } else {
         toast?.error?.("Payment action not configured");
@@ -6691,11 +6711,11 @@ var OrderInfo = ({
       ] }),
       /* @__PURE__ */ jsxs("div", { className: "text-center space-y-4", children: [
         /* @__PURE__ */ jsxs("div", { className: "space-y-1", children: [
-          /* @__PURE__ */ jsx("h2", { className: "font-serif italic text-3xl text-[var(--core-primary)] tracking-tight", children: isRedirectingOrder ? "Payment Successful!" : isPhonePeGateway ? "Redirecting to PhonePe\u2026" : "Processing your payment" }),
+          /* @__PURE__ */ jsx("h2", { className: "font-serif italic text-3xl text-[var(--core-primary)] tracking-tight", children: isRedirectingOrder ? "Payment Successful!" : isRedirectGateway ? `Redirecting to ${paymentGatewayLabel}\u2026` : "Processing your payment" }),
           /* @__PURE__ */ jsx("div", { className: "w-12 h-[1px] bg-[var(--core-secondary)] mx-auto opacity-50" })
         ] }),
         /* @__PURE__ */ jsxs("div", { className: "space-y-2", children: [
-          /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-[#2d2d2d] text-base", children: isRedirectingOrder ? "Redirecting to your order details..." : isPhonePeGateway ? "Redirecting you to PhonePe to complete your payment securely." : `We're finalizing your order with ${paymentGatewayLabel}.` }),
+          /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-[#2d2d2d] text-base", children: isRedirectingOrder ? "Redirecting to your order details..." : isRedirectGateway ? `Redirecting you to ${paymentGatewayLabel} to complete your payment securely.` : `We're finalizing your order with ${paymentGatewayLabel}.` }),
           /* @__PURE__ */ jsxs("p", { className: "font-[var(--font-regular)] text-[#8c92a4] text-sm leading-relaxed", children: [
             "Please do not refresh the page or close this window. ",
             /* @__PURE__ */ jsx("br", {}),
