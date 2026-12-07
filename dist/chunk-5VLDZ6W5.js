@@ -242,12 +242,19 @@ var deleteLineItemAction = async (lineItemId, options = {}) => {
     "Failed to delete line item"
   );
 };
+var buildCartPaymentBody = (cartId, options = {}) => {
+  const body = { cart_id: cartId };
+  if (options.success_url) body.success_url = options.success_url;
+  if (options.cancel_url) body.cancel_url = options.cancel_url;
+  if (options.failure_url) body.failure_url = options.failure_url;
+  return JSON.stringify(body);
+};
 var createRazorpayOrderAction = async (cartId, options = {}) => requestJson(
   `${getApiBaseUrl(options)}/api/cart_payments`,
   {
     method: "POST",
     headers: await buildHeaders({ ...options, requireAuth: true }),
-    body: JSON.stringify({ cart_id: cartId }),
+    body: buildCartPaymentBody(cartId, options),
     cache: "no-store"
   },
   "Failed to create Razorpay order"
@@ -267,7 +274,7 @@ var createCartPaymentAction = async (cartId, options = {}) => requestJson(
   {
     method: "POST",
     headers: await buildHeaders({ ...options, requireAuth: true }),
-    body: JSON.stringify({ cart_id: cartId }),
+    body: buildCartPaymentBody(cartId, options),
     cache: "no-store"
   },
   "Failed to create cart payment"
@@ -917,5 +924,5 @@ var getRegionsAction = async (options = {}) => {
 };
 
 export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp, wrapJsonResponse };
-//# sourceMappingURL=chunk-EV4KF7EK.js.map
-//# sourceMappingURL=chunk-EV4KF7EK.js.map
+//# sourceMappingURL=chunk-5VLDZ6W5.js.map
+//# sourceMappingURL=chunk-5VLDZ6W5.js.map

@@ -1,7 +1,7 @@
-import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, applyLoyaltyPointsAction, removeDiscountById } from './chunk-VM2GHK7I.js';
-export { applyDiscount, applyLoyaltyPointsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById } from './chunk-VM2GHK7I.js';
-import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-EV4KF7EK.js';
-export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-EV4KF7EK.js';
+import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, applyLoyaltyPointsAction, removeDiscountById } from './chunk-TOZBVUSM.js';
+export { applyDiscount, applyLoyaltyPointsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById } from './chunk-TOZBVUSM.js';
+import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-5VLDZ6W5.js';
+export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-5VLDZ6W5.js';
 import { getPaymentGateway } from './chunk-UG7KTLQ5.js';
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo, trackPurchase, trackPaymentFailed, trackAddToCart, trackCustomEvent, buildItem } from './chunk-O76ELHLQ.js';
 export { buildItem, buildMeta, clearEcommerce, initGtmConfig, pushToDataLayer, trackAddPaymentInfo, trackAddShippingInfo, trackAddToCart, trackApplyCoupon, trackBeginCheckout, trackCustomEvent, trackPageView, trackPaymentFailed, trackPurchase, trackSearch, trackViewItem } from './chunk-O76ELHLQ.js';
@@ -1377,6 +1377,12 @@ var FastCheckoutDrawer = ({
       const rawUserId = auth?.userId ?? auth?.user?.id ?? null;
       const userId = rawUserId != null ? String(rawUserId) : null;
       const currency = config?.currency ?? "INR";
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const paymentUrls = {
+        success_url: config?.paymentSuccessUrl || config?.successUrl || (origin ? `${origin}/account/orders` : void 0),
+        cancel_url: config?.paymentCancelUrl || config?.cancelUrl || (origin ? `${origin}/cart` : void 0),
+        failure_url: config?.paymentFailureUrl || config?.failureUrl || (origin ? `${origin}/checkout` : void 0)
+      };
       if (isRedirectGateway) {
         const createOrderFn = isPhonePeGateway ? actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder : actions?.createCartPayment || actions?.createRazorOrder;
         if (!createOrderFn) {
@@ -1384,7 +1390,7 @@ var FastCheckoutDrawer = ({
           setIsPlacingOrder(false);
           return;
         }
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Failed to create order");
           setIsPlacingOrder(false);
@@ -1455,7 +1461,7 @@ var FastCheckoutDrawer = ({
           setIsPlacingOrder(false);
           return;
         }
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Payment order creation failed");
           setIsPlacingOrder(false);
@@ -6410,12 +6416,18 @@ var OrderInfo = ({
       setShowStripeForm(true);
       return;
     }
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const paymentUrls = {
+      success_url: config?.paymentSuccessUrl || config?.successUrl || (origin ? `${origin}/account/orders` : void 0),
+      cancel_url: config?.paymentCancelUrl || config?.cancelUrl || (origin ? `${origin}/cart` : void 0),
+      failure_url: config?.paymentFailureUrl || config?.failureUrl || (origin ? `${origin}/checkout` : void 0)
+    };
     if (isRedirectGateway) {
       try {
         setIsPlacingOrder(true);
         const createOrderFn = isPhonePeGateway ? actions?.createPhonePeOrder || actions?.createCartPayment || actions?.createRazorOrder : actions?.createCartPayment || actions?.createRazorOrder;
         if (createOrderFn) {
-          const orderResponse = await createOrderFn(cart.id);
+          const orderResponse = await createOrderFn(cart.id, paymentUrls);
           if (orderResponse?.serverError) {
             toast?.error?.(orderResponse.serverError);
             return;
@@ -6466,7 +6478,7 @@ var OrderInfo = ({
       setIsPlacingOrder(true);
       const createOrderFn = actions?.createRazorOrder || actions?.createCartPayment;
       if (createOrderFn) {
-        const orderResponse = await createOrderFn(cart.id);
+        const orderResponse = await createOrderFn(cart.id, paymentUrls);
         if (orderResponse?.serverError) {
           toast?.error?.(orderResponse.serverError);
           return;

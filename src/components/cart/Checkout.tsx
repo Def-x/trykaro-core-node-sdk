@@ -561,6 +561,22 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
       return;
     }
 
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const paymentUrls = {
+      success_url:
+        (config as any)?.paymentSuccessUrl ||
+        (config as any)?.successUrl ||
+        (origin ? `${origin}/account/orders` : undefined),
+      cancel_url:
+        (config as any)?.paymentCancelUrl ||
+        (config as any)?.cancelUrl ||
+        (origin ? `${origin}/cart` : undefined),
+      failure_url:
+        (config as any)?.paymentFailureUrl ||
+        (config as any)?.failureUrl ||
+        (origin ? `${origin}/checkout` : undefined),
+    };
+
     if (isRedirectGateway) {
       try {
         setIsPlacingOrder(true);
@@ -571,7 +587,7 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
           : actions?.createCartPayment || actions?.createRazorOrder;
 
         if (createOrderFn) {
-          const orderResponse = await createOrderFn(cart.id);
+          const orderResponse = await createOrderFn(cart.id, paymentUrls);
 
           if (orderResponse?.serverError) {
             toast?.error?.(orderResponse.serverError);
@@ -630,7 +646,7 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
       const createOrderFn =
         actions?.createRazorOrder || actions?.createCartPayment;
       if (createOrderFn) {
-        const orderResponse = await createOrderFn(cart.id);
+        const orderResponse = await createOrderFn(cart.id, paymentUrls);
 
         if (orderResponse?.serverError) {
           toast?.error?.(orderResponse.serverError);
