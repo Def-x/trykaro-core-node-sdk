@@ -74,6 +74,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,
@@ -632,21 +633,37 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
       const rawUserId = auth?.userId ?? auth?.user?.id ?? null;
       const userId: string | null = rawUserId != null ? String(rawUserId) : null;
       const currency = config?.currency ?? "INR";
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const paymentUrls = {
+        success_url:
+          (config as any)?.paymentSuccessUrl ||
+          (config as any)?.successUrl ||
+          (origin ? `${origin}/account/orders` : undefined),
+        cancel_url:
+          (config as any)?.paymentCancelUrl ||
+          (config as any)?.cancelUrl ||
+          (origin ? `${origin}/cart` : undefined),
+        failure_url:
+          (config as any)?.paymentFailureUrl ||
+          (config as any)?.failureUrl ||
+          (origin ? `${origin}/checkout` : undefined),
+      };
 
-      // ── 1. PhonePe Gateway ────────────────────────────────────────────────
-      if (isPhonePeGateway) {
-        const createOrderFn =
-          actions?.createPhonePeOrder ||
-          actions?.createCartPayment ||
-          actions?.createRazorOrder;
+      // ── 1. Redirect Gateways (PhonePe / Cashfree / Paytm / PayU) ──────────
+      if (isRedirectGateway) {
+        const createOrderFn = isPhonePeGateway
+          ? actions?.createPhonePeOrder ||
+            actions?.createCartPayment ||
+            actions?.createRazorOrder
+          : actions?.createCartPayment || actions?.createRazorOrder;
 
         if (!createOrderFn) {
-          toast?.error?.("PhonePe action not configured");
+          toast?.error?.(`${paymentGatewayLabel} action not configured`);
           setIsPlacingOrder(false);
           return;
         }
 
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
 
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Failed to create order");
@@ -672,7 +689,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
         trackAddPaymentInfo({
           userId,
           cart,
-          paymentType: "PhonePe",
+          paymentType: paymentGatewayLabel,
           currency,
           metaOverrides: { source: "fast_checkout" },
         });
@@ -680,6 +697,8 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
 
         const redirectUrl =
           orderRes?.redirect_url ||
+          orderRes?.phonepe_redirect_url ||
+          orderRes?.paytm_redirect_url ||
           orderRes?.url ||
           orderRes?.redirectUrl ||
           orderRes?.data?.instrumentResponse?.redirectInfo?.url ||
@@ -689,16 +708,17 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
           if (typeof window !== "undefined") {
             try {
               sessionStorage.setItem(
-                "defx_phonepe_pending",
+                isPhonePeGateway ? "defx_phonepe_pending" : "defx_payment_pending",
                 JSON.stringify({
                   cartId: cart.id,
                   paymentId: orderRes?.id || orderRes?.cart_payment_id || null,
                   orderId: orderRes?.order_id || null,
+                  provider: orderRes?.provider || paymentGateway,
                   timestamp: Date.now(),
                 }),
               );
             } catch (e) {
-              console.warn("Failed to store phonepe session:", e);
+              console.warn("Failed to store payment session:", e);
             }
           }
           window.location.href = redirectUrl;
@@ -716,7 +736,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
           return;
         }
 
-        toast?.error?.("Could not initialize PhonePe payment redirect");
+        toast?.error?.(`Could not initialize ${paymentGatewayLabel} payment redirect`);
         setIsPlacingOrder(false);
         return;
       }
@@ -732,11 +752,20 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
           return;
         }
 
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
 
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Payment order creation failed");
           setIsPlacingOrder(false);
+          return;
+        }
+
+        const fallbackRedirectUrl =
+          orderRes?.redirect_url ||
+          orderRes?.phonepe_redirect_url ||
+          orderRes?.paytm_redirect_url;
+        if (fallbackRedirectUrl) {
+          window.location.href = fallbackRedirectUrl;
           return;
         }
 
@@ -1572,7 +1601,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
                       <p className="text-[11px] text-gray-500">
                         {isPhonePeGateway
                           ? "UPI (GPay, PhonePe, Paytm), Cards, NetBanking"
-                          : isRazorpayGateway
+                          : isRedirectGateway || isRazorpayGateway
                             ? "UPI, Cards, Wallets, NetBanking"
                             : "Direct Gateway Checkout"}
                       </p>

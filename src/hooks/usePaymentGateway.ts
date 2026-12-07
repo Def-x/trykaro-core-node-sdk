@@ -4,6 +4,10 @@ export interface PaymentGatewayInfo {
   gateway: string;
   label: string;
   isPhonePe: boolean;
+  isCashfree: boolean;
+  isPaytm: boolean;
+  isPayU: boolean;
+  isRedirect: boolean;
   isRazorpay: boolean;
   isStripe: boolean;
   stripePublishableKey: string;
@@ -40,8 +44,17 @@ export function usePaymentGateway(): PaymentGatewayInfo {
     paymentGateway === "phonepe" ||
     paymentGateway === "phone_pe" ||
     paymentGateway === "phonepe_pg" ||
-    paymentGateway === "phone-pe";
-  const isRazorpayGateway = !isStripeGateway && !isPhonePeGateway;
+    paymentGateway === "phone-pe" ||
+    paymentGateway === "phonepg";
+  const isCashfreeGateway = paymentGateway === "cashfree";
+  const isPaytmGateway = paymentGateway === "paytm";
+  const isPayUGateway =
+    paymentGateway === "payu" ||
+    paymentGateway === "pay_u" ||
+    paymentGateway === "pay-u";
+  const isRedirectGateway =
+    isPhonePeGateway || isCashfreeGateway || isPaytmGateway || isPayUGateway;
+  const isRazorpayGateway = !isStripeGateway && !isRedirectGateway;
 
   const stripePublishableKey =
     (isRegionBased ? paymentConfig?.stripe_publishable_key : null) ??
@@ -56,19 +69,29 @@ export function usePaymentGateway(): PaymentGatewayInfo {
 
   const paymentGatewayLabel = isPhonePeGateway
     ? "PhonePe"
-    : isStripeGateway
-      ? "Stripe"
-      : isRazorpayGateway
-        ? "Razorpay"
-        : paymentGateway
-          ? paymentGateway.charAt(0).toUpperCase() +
-            paymentGateway.slice(1).replace(/_/g, " ")
-          : "Razorpay";
+    : isCashfreeGateway
+      ? "Cashfree"
+      : isPaytmGateway
+        ? "Paytm"
+        : isPayUGateway
+          ? "PayU"
+          : isStripeGateway
+            ? "Stripe"
+            : isRazorpayGateway
+              ? "Razorpay"
+              : paymentGateway
+                ? paymentGateway.charAt(0).toUpperCase() +
+                  paymentGateway.slice(1).replace(/_/g, " ")
+                : "Razorpay";
 
   return {
     gateway: paymentGateway,
     label: paymentGatewayLabel,
     isPhonePe: isPhonePeGateway,
+    isCashfree: isCashfreeGateway,
+    isPaytm: isPaytmGateway,
+    isPayU: isPayUGateway,
+    isRedirect: isRedirectGateway,
     isRazorpay: isRazorpayGateway,
     isStripe: isStripeGateway,
     stripePublishableKey,

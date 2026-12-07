@@ -31,6 +31,10 @@ export interface RequestOptions {
   json?: boolean;
   /** Optional framework adapter overrides for server token, router, etc. */
   adapter?: any;
+  /** Optional payment redirect URLs forwarded on createCartPayment calls. */
+  success_url?: string;
+  cancel_url?: string;
+  failure_url?: string;
   /**
    * Error tolerance mode — controls whether failures throw or return an
    * error-shaped object.

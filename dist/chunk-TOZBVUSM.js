@@ -1,4 +1,4 @@
-import { getApiBaseUrl, wrapJsonResponse, buildHeaders } from './chunk-EV4KF7EK.js';
+import { getApiBaseUrl, wrapJsonResponse, buildHeaders } from './chunk-5VLDZ6W5.js';
 
 // src/actions/discountActions.ts
 var buildHeaders2 = async (token, orgId) => buildHeaders({ token, orgId, json: true, requireAuth: false });
@@ -171,5 +171,5 @@ var applyLoyaltyPointsAction = async (payload, options = {}) => {
 };
 
 export { applyDiscount, applyLoyaltyPointsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById };
-//# sourceMappingURL=chunk-FU6T37BZ.js.map
-//# sourceMappingURL=chunk-FU6T37BZ.js.map
+//# sourceMappingURL=chunk-TOZBVUSM.js.map
+//# sourceMappingURL=chunk-TOZBVUSM.js.map
