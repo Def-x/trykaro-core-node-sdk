@@ -2,10 +2,10 @@ import * as React from 'react';
 import React__default, { Component, ReactNode, ErrorInfo } from 'react';
 import { devLogger, captureDeveloperException } from './analytics/posthog.js';
 export { POSTHOG_INSTANCES, getDeveloperPostHog, getMerchantPostHog, getPostHogInstance, identifyDeveloperUser, initDeveloperPostHog, initMerchantPostHog, initPostHog, logDeveloper, resetDeveloperPostHog, sanitizePostHogToken, setDeveloperSuperProperties } from './analytics/posthog.js';
-import { S as StorefrontConfig, d as StorefrontActions, R as Region } from './storefrontActions-DQ3hdkVt.js';
-export { e as RequestOptions, f as applyDiscountAction, g as createAddressAction, h as createCartAction, c as createCartPaymentAction, i as createLineItemAction, a as createPhonePeOrderAction, j as createRazorpayOrderAction, k as createStripePaymentIntentAction, l as deleteAddressAction, m as deleteLineItemAction, n as getAddressesAction, o as getAllTaxonsAction, p as getAvailableDiscountsAction, q as getCartAction, r as getCartByIdAction, s as getCurrentUserLikedProductsAction, t as getLikedProductsAction, v as getOrderByIdAction, w as getOrderInvoiceAction, x as getOrdersAction, y as getOrgVideosAction, z as getOrganizationAction, A as getProductByIdAction, B as getProductsAction, C as getProductsByIdsAction, D as getProductsFilterAction, E as getRecentlyViewedProductsAction, F as getRegionsAction, G as getRelatedProductsAction, H as getTaxonByIdAction, I as getTaxonomiesAction, J as getTaxonomyByIdAction, K as getUserAction, L as likeProductAction, M as loginUser, N as removeDiscountAction, O as signUpUser, P as trackDiscountEventAction, Q as unlikeProductAction, T as updateAddressAction, U as updateCartAction, V as updateCartIdLineItemsAction, u as updateCartPaymentAction, W as updateLineItemAction, b as updatePhonePePaymentAction, X as updateRazorpayPaymentAction, Y as updateUserAction, Z as validateCartTotal, _ as verifyOtp } from './storefrontActions-DQ3hdkVt.js';
-import { L as LoyaltyProfileResponse, a as LoyaltyCustomer, b as LoyaltyRewardItem, c as LoyaltyTransaction, A as ApplyLoyaltyPointsResponse } from './actions-DN19unWh.js';
-export { d as ApplyLoyaltyPointsPayload, G as GetLoyaltyTransactionsParams, e as LoyaltyActivityItem, f as LoyaltyEarnMethod, g as LoyaltyExpiringBatch, h as LoyaltyRewardsResponse, i as LoyaltyTransactionMetadata, j as LoyaltyTransactionsResponse, k as applyDiscount, l as applyLoyaltyPointsAction, m as buildHeaders, n as configureStorefront, o as getApiBaseUrl, p as getEnv, q as getLoyaltyProfileAction, r as getLoyaltyRewardsAction, s as getLoyaltyTransactionsAction, t as getOrganizationId, u as getServerToken, v as getStorefrontGlobalConfig, w as removeDiscountById, x as revalidateCacheTag } from './actions-DN19unWh.js';
+import { S as StorefrontConfig, d as StorefrontActions, R as Region } from './storefrontActions-XOXt1WzN.js';
+export { e as RequestOptions, f as applyDiscountAction, g as createAddressAction, h as createCartAction, c as createCartPaymentAction, i as createLineItemAction, a as createPhonePeOrderAction, j as createRazorpayOrderAction, k as createStripePaymentIntentAction, l as deleteAddressAction, m as deleteLineItemAction, n as getAddressesAction, o as getAllTaxonsAction, p as getAvailableDiscountsAction, q as getCartAction, r as getCartByIdAction, s as getCurrentUserLikedProductsAction, t as getLikedProductsAction, v as getOrderByIdAction, w as getOrderInvoiceAction, x as getOrdersAction, y as getOrgVideosAction, z as getOrganizationAction, A as getProductByIdAction, B as getProductsAction, C as getProductsByIdsAction, D as getProductsFilterAction, E as getRecentlyViewedProductsAction, F as getRegionsAction, G as getRelatedProductsAction, H as getTaxonByIdAction, I as getTaxonomiesAction, J as getTaxonomyByIdAction, K as getUserAction, L as likeProductAction, M as loginUser, N as removeDiscountAction, O as signUpUser, P as trackDiscountEventAction, Q as unlikeProductAction, T as updateAddressAction, U as updateCartAction, V as updateCartIdLineItemsAction, u as updateCartPaymentAction, W as updateLineItemAction, b as updatePhonePePaymentAction, X as updateRazorpayPaymentAction, Y as updateUserAction, Z as validateCartTotal, _ as verifyOtp } from './storefrontActions-XOXt1WzN.js';
+import { L as LoyaltyProfileResponse, a as LoyaltyCustomer, b as LoyaltyRewardItem, c as LoyaltyClaimItem, d as LoyaltyTransaction, A as ApplyLoyaltyPointsResponse, R as RemoveLoyaltyPointsResponse, C as ClaimLoyaltyRewardResponse, e as ApplyLoyaltyReferralResponse } from './actions-yPKL_kg9.js';
+export { f as ApplyLoyaltyPointsPayload, g as ApplyLoyaltyReferralPayload, h as ClaimLoyaltyRewardPayload, G as GetLoyaltyTransactionsParams, i as LoyaltyActivityItem, j as LoyaltyClaimsResponse, k as LoyaltyEarnMethod, l as LoyaltyExpiringBatch, m as LoyaltyRewardsResponse, n as LoyaltyTransactionMetadata, o as LoyaltyTransactionsResponse, p as RemoveLoyaltyPointsPayload, q as applyDiscount, r as applyLoyaltyPointsAction, s as applyLoyaltyReferralAction, t as buildHeaders, u as claimLoyaltyRewardAction, v as configureStorefront, w as getApiBaseUrl, x as getEnv, y as getLoyaltyClaimsAction, z as getLoyaltyProfileAction, B as getLoyaltyRewardsAction, D as getLoyaltyTransactionsAction, E as getOrganizationId, F as getServerToken, H as getStorefrontGlobalConfig, I as removeDiscountById, J as removeLoyaltyPointsAction, K as revalidateCacheTag } from './actions-yPKL_kg9.js';
 export { buildItem, buildMeta, clearEcommerce, initGtmConfig, pushToDataLayer, trackAddPaymentInfo, trackAddShippingInfo, trackAddToCart, trackApplyCoupon, trackBeginCheckout, trackCustomEvent, trackPageView, trackPaymentFailed, trackPurchase, trackSearch, trackViewItem } from './analytics/gtm.js';
 export { initMetaPixelConfig, trackMetaAddPaymentInfo, trackMetaAddToCart, trackMetaCompleteRegistration, trackMetaInitiateCheckout, trackMetaLead, trackMetaPageView, trackMetaPurchase, trackMetaSearch, trackMetaViewContent } from './analytics/meta.js';
 
@@ -537,6 +537,8 @@ interface UseLoyaltyReturn {
     profile: LoyaltyProfileResponse | null;
     customer: LoyaltyCustomer | null;
     rewards: LoyaltyRewardItem[];
+    claims: LoyaltyClaimItem[];
+    claimsCount: number;
     availablePoints: number;
     monetaryValue: number;
     pointsName: string;
@@ -552,11 +554,17 @@ interface UseLoyaltyReturn {
     transactionsPerPage: number;
     isLoading: boolean;
     isRewardsLoading: boolean;
+    isClaimsLoading: boolean;
     isTransactionsLoading: boolean;
     isApplying: boolean;
+    isRemoving: boolean;
+    isClaiming: boolean;
+    claimingRewardId: string | number | null;
+    isApplyingReferral: boolean;
     error: string | null;
     refetch: () => Promise<void>;
     refetchRewards: () => Promise<void>;
+    refetchClaims: () => Promise<void>;
     refetchTransactions: (params?: {
         page?: number;
         per_page?: number;
@@ -565,6 +573,11 @@ interface UseLoyaltyReturn {
         cart_id?: string | number;
         points_to_use: number;
     }) => Promise<ApplyLoyaltyPointsResponse>;
+    removePoints: (payload?: {
+        cart_id?: string | number;
+    }) => Promise<RemoveLoyaltyPointsResponse>;
+    claimReward: (rewardId: string | number) => Promise<ClaimLoyaltyRewardResponse>;
+    applyReferral: (referralCode: string) => Promise<ApplyLoyaltyReferralResponse>;
     copyReferralCode: () => Promise<boolean>;
     copyReferralLink: () => Promise<boolean>;
     shareWhatsApp: (customText?: string) => void;
@@ -1177,4 +1190,4 @@ declare class StorefrontAuthError extends StorefrontError {
     constructor(message?: string);
 }
 
-export { AccountAddressesPage, AccountAwardIcon, AccountClockIcon, AccountGiftIcon, AccountLayout, AccountOrderDetailContent, AccountOrdersPage, AccountPage, AccountRewardsPage, type AccountRewardsPageProps, AccountSidebar, AccountSparklesIcon, AccountStarIcon, AccountWishlistPage, type Address, AddressCard, AddressForm, ApplyLoyaltyPointsResponse, AuthManager, type AuthState, type AuthUser, type Cart, CartDrawer, type CartDrawerProps, CartItem, CartMismatchBanner, CartPage, CartSummary, ClerkStoreProvider, type ClerkStoreProviderProps, CoreProvider, CouponSection, CustomOTPAuth, type Customization, DEFAULT_NAV_ITEMS as DEFAULT_ACCOUNT_NAV_ITEMS, DeveloperErrorBoundary, EmptyState, FastCheckoutDrawer, type FastCheckoutDrawerProps, type FrameworkAdapter, type GtmConfig, type GtmItem, type GtmMeta, type LineItem, type LineItemPayload, LoyaltyCustomer, LoyaltyProfileResponse, LoyaltyRewardItem, LoyaltyTransaction, type MetaPixelConfig, type OptionType, type OptionValue, Order, type OrderPayment, type Order$1 as OrderType, OrdersList, type PaymentGatewayInfo, Popup, type Product, type ProductImage, type ProductVariant, ProfileForm, Region, type RouterAdapter, type SellingQuantity, Spinner, StorefrontActions, StorefrontApiError, StorefrontAuthError, StorefrontConfig, StorefrontError, type Taxon, ThirdPartyScripts, type UseCartDrawerReturn, type UseClerkStoreAuthOptions, type UseLoyaltyOptions, type UseLoyaltyReturn, type UseOtpStoreAuthOptions, UserInfo, type VariantOption, ViewCart, captureDeveloperException, devLogger, injectContentSquare, injectHotjar, invalidateLikedProductsCache, isLoyaltyMarketplaceActive, isTokenExpired, nameToSlug, useAddToCart, useAddresses, useAuth, useCart, useCartDrawer, useCartInfo, useClerkStoreAuth, useCore, useCurrencyFormat, useGetCurrentUserLikedProductsQuery, useLogout, useLoyalty, useOtpStoreAuth, usePaymentGateway, useVariantSelection };
+export { AccountAddressesPage, AccountAwardIcon, AccountClockIcon, AccountGiftIcon, AccountLayout, AccountOrderDetailContent, AccountOrdersPage, AccountPage, AccountRewardsPage, type AccountRewardsPageProps, AccountSidebar, AccountSparklesIcon, AccountStarIcon, AccountWishlistPage, type Address, AddressCard, AddressForm, ApplyLoyaltyPointsResponse, ApplyLoyaltyReferralResponse, AuthManager, type AuthState, type AuthUser, type Cart, CartDrawer, type CartDrawerProps, CartItem, CartMismatchBanner, CartPage, CartSummary, ClaimLoyaltyRewardResponse, ClerkStoreProvider, type ClerkStoreProviderProps, CoreProvider, CouponSection, CustomOTPAuth, type Customization, DEFAULT_NAV_ITEMS as DEFAULT_ACCOUNT_NAV_ITEMS, DeveloperErrorBoundary, EmptyState, FastCheckoutDrawer, type FastCheckoutDrawerProps, type FrameworkAdapter, type GtmConfig, type GtmItem, type GtmMeta, type LineItem, type LineItemPayload, LoyaltyClaimItem, LoyaltyCustomer, LoyaltyProfileResponse, LoyaltyRewardItem, LoyaltyTransaction, type MetaPixelConfig, type OptionType, type OptionValue, Order, type OrderPayment, type Order$1 as OrderType, OrdersList, type PaymentGatewayInfo, Popup, type Product, type ProductImage, type ProductVariant, ProfileForm, Region, RemoveLoyaltyPointsResponse, type RouterAdapter, type SellingQuantity, Spinner, StorefrontActions, StorefrontApiError, StorefrontAuthError, StorefrontConfig, StorefrontError, type Taxon, ThirdPartyScripts, type UseCartDrawerReturn, type UseClerkStoreAuthOptions, type UseLoyaltyOptions, type UseLoyaltyReturn, type UseOtpStoreAuthOptions, UserInfo, type VariantOption, ViewCart, captureDeveloperException, devLogger, injectContentSquare, injectHotjar, invalidateLikedProductsCache, isLoyaltyMarketplaceActive, isTokenExpired, nameToSlug, useAddToCart, useAddresses, useAuth, useCart, useCartDrawer, useCartInfo, useClerkStoreAuth, useCore, useCurrencyFormat, useGetCurrentUserLikedProductsQuery, useLogout, useLoyalty, useOtpStoreAuth, usePaymentGateway, useVariantSelection };

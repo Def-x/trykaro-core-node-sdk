@@ -15,7 +15,9 @@ export const CouponSection: React.FC = () => {
     availablePoints,
     monetaryValue,
     isApplying: isApplyingLoyalty,
+    isRemoving: isRemovingLoyalty,
     applyPoints,
+    removePoints,
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState<number>(100);
@@ -485,6 +487,18 @@ export const CouponSection: React.FC = () => {
                 >
                   {isApplyingLoyalty ? "APPLYING..." : "REDEEM"}
                 </button>
+                {cart?.id && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await removePoints({ cart_id: String(cart.id) });
+                    }}
+                    disabled={isRemovingLoyalty}
+                    className="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer shrink-0"
+                  >
+                    {isRemovingLoyalty ? "REMOVING..." : "REMOVE"}
+                  </button>
+                )}
               </div>
 
               {/* Quick Preset Buttons */}
