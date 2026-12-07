@@ -4,6 +4,10 @@ import {
   getLoyaltyRewardsAction,
   getLoyaltyTransactionsAction,
   applyLoyaltyPointsAction,
+  removeLoyaltyPointsAction,
+  claimLoyaltyRewardAction,
+  getLoyaltyClaimsAction,
+  applyLoyaltyReferralAction,
 } from "./loyaltyActions";
 import { isLoyaltyMarketplaceActive } from "../hooks/useLoyalty";
 
@@ -152,7 +156,92 @@ describe("loyaltyActions", () => {
     expect(result.transactions.length).toBe(0);
   });
 
-  describe("isLoyaltyMarketplaceActive", () => {
+  it("removeLoyaltyPointsAction sends DELETE to checkout/remove", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, cart_id: "86e41bae-295f-4e74-acdf-4a8d69ecc012" }),
+    } as any);
+
+    const result = await removeLoyaltyPointsAction(
+      { cart_id: "86e41bae-295f-4e74-acdf-4a8d69ecc012" },
+      { apiBaseUrl: "https://mock.api", token: "mock-token" },
+    );
+
+    expect(result.success).toBe(true);
+    expect(global.fetch).toHaveBeenCalledWith(
+      "https://mock.api/api/loyalty/checkout/remove",
+      expect.objectContaining({
+        method: "DELETE",
+        body: JSON.stringify({ cart_id: "86e41bae-295f-4e74-acdf-4a8d69ecc012" }),
+      }),
+    );
+  });
+
+  it("claimLoyaltyRewardAction posts reward_id to claim_reward", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, code: "REW-123" }),
+    } as any);
+
+    const result = await claimLoyaltyRewardAction(
+      { reward_id: "b1f03e34-9eaf-4e81-b024-608c844ab8f9" },
+      { apiBaseUrl: "https://mock.api", token: "mock-token" },
+    );
+
+    expect(result.success).toBe(true);
+    expect(global.fetch).toHaveBeenCalledWith(
+      "https://mock.api/api/loyalty/claim_reward",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ reward_id: "b1f03e34-9eaf-4e81-b024-608c844ab8f9" }),
+      }),
+    );
+  });
+
+  it("getLoyaltyClaimsAction returns claims array and count", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, count: 1, claims: [{ id: "claim-1", code: "REW-123" }] }),
+    } as any);
+
+    const result = await getLoyaltyClaimsAction({
+      apiBaseUrl: "https://mock.api",
+      token: "mock-token",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.count).toBe(1);
+    expect(result.claims).toHaveLength(1);
+  });
+
+  it("applyLoyaltyReferralAction posts referral_code to apply_referral", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, referral_code: "REF-6CA155-535D" }),
+    } as any);
+
+    const result = await applyLoyaltyReferralAction(
+      { referral_code: "REF-6CA155-535D" },
+      { apiBaseUrl: "https://mock.api", token: "mock-token" },
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.referral_code).toBe("REF-6CA155-535D");
+    expect(global.fetch).toHaveBeenCalledWith(
+      "https://mock.api/api/loyalty/apply_referral",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ referral_code: "REF-6CA155-535D" }),
+      }),
+    );
+  });
+});
+
+describe("isLoyaltyMarketplaceActive", () => {
     it("returns false when orgData is empty, undefined or null", () => {
       expect(isLoyaltyMarketplaceActive(null)).toBe(false);
       expect(isLoyaltyMarketplaceActive(undefined)).toBe(false);
@@ -261,4 +350,3 @@ describe("loyaltyActions", () => {
       ).toBe(false);
     });
   });
-});

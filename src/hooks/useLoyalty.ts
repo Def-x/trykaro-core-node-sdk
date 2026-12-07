@@ -7,6 +7,10 @@ import {
   getLoyaltyRewardsAction,
   getLoyaltyTransactionsAction,
   applyLoyaltyPointsAction,
+  removeLoyaltyPointsAction,
+  claimLoyaltyRewardAction,
+  getLoyaltyClaimsAction,
+  applyLoyaltyReferralAction,
 } from "../actions/loyaltyActions";
 import type {
   LoyaltyCustomer,
@@ -14,8 +18,12 @@ import type {
   LoyaltyRewardItem,
   LoyaltyRewardsResponse,
   LoyaltyTransaction,
+  LoyaltyClaimItem,
   ApplyLoyaltyPointsPayload,
   ApplyLoyaltyPointsResponse,
+  RemoveLoyaltyPointsResponse,
+  ClaimLoyaltyRewardResponse,
+  ApplyLoyaltyReferralResponse,
 } from "../types/loyalty";
 
 export interface UseLoyaltyOptions {
@@ -117,6 +125,8 @@ export interface UseLoyaltyReturn {
   profile: LoyaltyProfileResponse | null;
   customer: LoyaltyCustomer | null;
   rewards: LoyaltyRewardItem[];
+  claims: LoyaltyClaimItem[];
+  claimsCount: number;
   availablePoints: number;
   monetaryValue: number;
   pointsName: string;
@@ -132,15 +142,26 @@ export interface UseLoyaltyReturn {
   transactionsPerPage: number;
   isLoading: boolean;
   isRewardsLoading: boolean;
+  isClaimsLoading: boolean;
   isTransactionsLoading: boolean;
   isApplying: boolean;
+  isRemoving: boolean;
+  isClaiming: boolean;
+  claimingRewardId: string | number | null;
+  isApplyingReferral: boolean;
   error: string | null;
   refetch: () => Promise<void>;
   refetchRewards: () => Promise<void>;
+  refetchClaims: () => Promise<void>;
   refetchTransactions: (params?: { page?: number; per_page?: number }) => Promise<void>;
   applyPoints: (
     payload: { cart_id?: string | number; points_to_use: number },
   ) => Promise<ApplyLoyaltyPointsResponse>;
+  removePoints: (
+    payload?: { cart_id?: string | number },
+  ) => Promise<RemoveLoyaltyPointsResponse>;
+  claimReward: (rewardId: string | number) => Promise<ClaimLoyaltyRewardResponse>;
+  applyReferral: (referralCode: string) => Promise<ApplyLoyaltyReferralResponse>;
   copyReferralCode: () => Promise<boolean>;
   copyReferralLink: () => Promise<boolean>;
   shareWhatsApp: (customText?: string) => void;
@@ -157,14 +178,21 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
   const [profile, setProfile] = useState<LoyaltyProfileResponse | null>(null);
   const [customer, setCustomer] = useState<LoyaltyCustomer | null>(null);
   const [rewards, setRewards] = useState<LoyaltyRewardItem[]>([]);
+  const [claims, setClaims] = useState<LoyaltyClaimItem[]>([]);
+  const [claimsCount, setClaimsCount] = useState<number>(0);
   const [transactions, setTransactions] = useState<LoyaltyTransaction[]>([]);
   const [transactionsTotalCount, setTransactionsTotalCount] = useState<number>(0);
   const [transactionsPage, setTransactionsPage] = useState<number>(1);
   const [transactionsPerPage, setTransactionsPerPage] = useState<number>(20);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRewardsLoading, setIsRewardsLoading] = useState<boolean>(false);
+  const [isClaimsLoading, setIsClaimsLoading] = useState<boolean>(false);
   const [isTransactionsLoading, setIsTransactionsLoading] = useState<boolean>(false);
   const [isApplying, setIsApplying] = useState<boolean>(false);
+  const [isRemoving, setIsRemoving] = useState<boolean>(false);
+  const [isClaiming, setIsClaiming] = useState<boolean>(false);
+  const [claimingRewardId, setClaimingRewardId] = useState<string | number | null>(null);
+  const [isApplyingReferral, setIsApplyingReferral] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchProfile = useCallback(async () => {
@@ -240,6 +268,39 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     }
   }, [actions?.getLoyaltyRewards, token, signedIn, config, isLoyaltyEnabled]);
 
+  const fetchClaims = useCallback(async () => {
+    if (!token && !signedIn) {
+      setClaims([]);
+      setClaimsCount(0);
+      return;
+    }
+
+    setIsClaimsLoading(true);
+    try {
+      const getClaimsFn = actions?.getLoyaltyClaims || getLoyaltyClaimsAction;
+      const res = await getClaimsFn({
+        token,
+        config,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId,
+      });
+
+      if (res && Array.isArray(res.claims)) {
+        setClaims(res.claims);
+        setClaimsCount(res.count ?? res.claims.length);
+      } else {
+        setClaims([]);
+        setClaimsCount(0);
+      }
+    } catch (err: any) {
+      console.warn("Failed to fetch loyalty claims:", err);
+      setClaims([]);
+      setClaimsCount(0);
+    } finally {
+      setIsClaimsLoading(false);
+    }
+  }, [actions?.getLoyaltyClaims, token, signedIn, config]);
+
   const fetchTransactions = useCallback(
     async (params: { page?: number; per_page?: number } = {}) => {
       const page = params.page ?? transactionsPage;
@@ -289,9 +350,10 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     if (isLoyaltyEnabled && autoFetch && (token || signedIn)) {
       fetchProfile();
       fetchRewards();
+      fetchClaims();
       fetchTransactions({ page: 1, per_page: 20 });
     }
-  }, [isLoyaltyEnabled, autoFetch, token, signedIn, fetchProfile, fetchRewards, fetchTransactions]);
+  }, [isLoyaltyEnabled, autoFetch, token, signedIn, fetchProfile, fetchRewards, fetchClaims, fetchTransactions]);
 
   const applyPoints = useCallback(
     async ({
@@ -338,9 +400,10 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
           },
         );
 
-        if (res?.serverError) {
-          toast?.error?.(res.serverError);
-          return res;
+        if (res?.serverError || res?.error) {
+          const msg = res.serverError || res.error;
+          toast?.error?.(msg);
+          return { ...res, success: false, serverError: msg };
         }
 
         // If updated cart returned, sync with CoreProvider
@@ -402,7 +465,159 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         setIsApplying(false);
       }
     },
-    [cart?.id, actions, token, config, setCart, toast, isLoyaltyEnabled],
+    [cart?.id, actions, token, config, setCart, toast, customer, isLoyaltyEnabled],
+  );
+
+  const removePoints = useCallback(
+    async (
+      payload: { cart_id?: string | number } = {},
+    ): Promise<RemoveLoyaltyPointsResponse> => {
+      const targetCartId = payload?.cart_id || cart?.id;
+      if (!targetCartId) {
+        const errMsg = "Cart ID is required to remove loyalty points";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      }
+
+      setIsRemoving(true);
+      try {
+        const removeFn =
+          actions?.removeLoyaltyPoints || removeLoyaltyPointsAction;
+        const res = await removeFn(
+          { cart_id: String(targetCartId) },
+          {
+            token,
+            config,
+            apiBaseUrl: config?.apiBaseUrl,
+            orgId: config?.storeId,
+          },
+        );
+
+        if (res?.serverError || res?.error) {
+          const msg = res.serverError || res.error;
+          toast?.error?.(msg);
+          return { ...res, success: false, serverError: msg };
+        }
+
+        if (res?.cart && setCart) {
+          setCart(res.cart);
+        } else if (actions?.getCart && token) {
+          try {
+            const updated = await actions.getCart(config?.regionId, { token });
+            if (setCart && updated) {
+              setCart(Array.isArray(updated) ? updated[0] : updated);
+            }
+          } catch {}
+        }
+
+        toast?.success?.("Loyalty points removed from your cart");
+        await fetchProfile();
+        return {
+          success: true,
+          cart_id: String(targetCartId),
+          ...res,
+        };
+      } catch (err: any) {
+        const errMsg = err?.message || "Failed to remove loyalty points";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      } finally {
+        setIsRemoving(false);
+      }
+    },
+    [cart?.id, actions, token, config, setCart, toast, fetchProfile],
+  );
+
+  const claimReward = useCallback(
+    async (rewardId: string | number): Promise<ClaimLoyaltyRewardResponse> => {
+      if (!rewardId) {
+        const errMsg = "Reward ID is required";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      }
+
+      setIsClaiming(true);
+      setClaimingRewardId(rewardId);
+      try {
+        const claimFn =
+          actions?.claimLoyaltyReward || claimLoyaltyRewardAction;
+        const res = await claimFn(
+          { reward_id: String(rewardId) },
+          {
+            token,
+            config,
+            apiBaseUrl: config?.apiBaseUrl,
+            orgId: config?.storeId,
+          },
+        );
+
+        if (res?.serverError || res?.error || res?.success === false) {
+          const msg = res?.serverError || res?.error || res?.message || "Failed to claim reward";
+          toast?.error?.(msg);
+          return { ...res, success: false, serverError: msg };
+        }
+
+        toast?.success?.(res?.message || "Reward claimed successfully!");
+        await Promise.all([
+          fetchProfile(),
+          fetchRewards(),
+          fetchClaims(),
+          fetchTransactions({ page: 1, per_page: transactionsPerPage }),
+        ]);
+        return { success: true, ...res };
+      } catch (err: any) {
+        const errMsg = err?.message || "Failed to claim reward";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      } finally {
+        setIsClaiming(false);
+        setClaimingRewardId(null);
+      }
+    },
+    [actions, token, config, toast, fetchProfile, fetchRewards, fetchClaims, fetchTransactions, transactionsPerPage],
+  );
+
+  const applyReferral = useCallback(
+    async (referralCodeInput: string): Promise<ApplyLoyaltyReferralResponse> => {
+      const trimmed = String(referralCodeInput || "").trim();
+      if (!trimmed) {
+        const errMsg = "Please enter a referral code";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      }
+
+      setIsApplyingReferral(true);
+      try {
+        const applyRefFn =
+          actions?.applyLoyaltyReferral || applyLoyaltyReferralAction;
+        const res = await applyRefFn(
+          { referral_code: trimmed },
+          {
+            token,
+            config,
+            apiBaseUrl: config?.apiBaseUrl,
+            orgId: config?.storeId,
+          },
+        );
+
+        if (res?.serverError || res?.error || res?.success === false) {
+          const msg = res?.serverError || res?.error || res?.message || "Failed to apply referral code";
+          toast?.error?.(msg);
+          return { ...res, success: false, serverError: msg };
+        }
+
+        toast?.success?.(res?.message || "Referral code applied successfully!");
+        await fetchProfile();
+        return { success: true, ...res };
+      } catch (err: any) {
+        const errMsg = err?.message || "Failed to apply referral code";
+        toast?.error?.(errMsg);
+        return { success: false, serverError: errMsg };
+      } finally {
+        setIsApplyingReferral(false);
+      }
+    },
+    [actions, token, config, toast, fetchProfile],
   );
 
   const copyReferralCode = useCallback(async (): Promise<boolean> => {
@@ -478,6 +693,8 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     profile,
     customer,
     rewards,
+    claims,
+    claimsCount,
     availablePoints,
     monetaryValue,
     pointsName,
@@ -493,13 +710,22 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     transactionsPerPage,
     isLoading,
     isRewardsLoading,
+    isClaimsLoading,
     isTransactionsLoading,
     isApplying,
+    isRemoving,
+    isClaiming,
+    claimingRewardId,
+    isApplyingReferral,
     error,
     refetch: fetchProfile,
     refetchRewards: fetchRewards,
+    refetchClaims: fetchClaims,
     refetchTransactions: fetchTransactions,
     applyPoints,
+    removePoints,
+    claimReward,
+    applyReferral,
     copyReferralCode,
     copyReferralLink,
     shareWhatsApp,

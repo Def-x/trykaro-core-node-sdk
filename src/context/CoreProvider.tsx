@@ -115,6 +115,10 @@ const inbuiltActions: Record<string, any> = {
   getLoyaltyRewards: (loyaltyActions as any).getLoyaltyRewardsAction,
   getLoyaltyTransactions: (loyaltyActions as any).getLoyaltyTransactionsAction,
   applyLoyaltyPoints: (loyaltyActions as any).applyLoyaltyPointsAction,
+  removeLoyaltyPoints: (loyaltyActions as any).removeLoyaltyPointsAction,
+  claimLoyaltyReward: (loyaltyActions as any).claimLoyaltyRewardAction,
+  getLoyaltyClaims: (loyaltyActions as any).getLoyaltyClaimsAction,
+  applyLoyaltyReferral: (loyaltyActions as any).applyLoyaltyReferralAction,
 };
 
 const EMPTY_ACTIONS: Record<string, any> = {};
