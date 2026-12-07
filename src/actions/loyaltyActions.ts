@@ -21,6 +21,13 @@ import type {
   LoyaltyTransactionsResponse,
   ApplyLoyaltyPointsPayload,
   ApplyLoyaltyPointsResponse,
+  RemoveLoyaltyPointsPayload,
+  RemoveLoyaltyPointsResponse,
+  ClaimLoyaltyRewardPayload,
+  ClaimLoyaltyRewardResponse,
+  LoyaltyClaimsResponse,
+  ApplyLoyaltyReferralPayload,
+  ApplyLoyaltyReferralResponse,
 } from "../types/loyalty";
 
 const buildHeaders = async (options: RequestOptions = {}) => {
@@ -174,5 +181,139 @@ export const applyLoyaltyPointsAction = async (
     return data || { success: false, serverError: "Failed to apply loyalty points" };
   } catch (err: any) {
     return { success: false, serverError: err?.message || "Failed to apply loyalty points" };
+  }
+};
+
+/**
+ * Remove applied loyalty points from checkout cart.
+ *
+ * DELETE {API_BASE_URL}/api/loyalty/checkout/remove
+ * Body: { cart_id: string }
+ */
+export const removeLoyaltyPointsAction = async (
+  payload: RemoveLoyaltyPointsPayload,
+  options: RequestOptions = {},
+): Promise<RemoveLoyaltyPointsResponse> => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+
+  try {
+    const headers = await buildHeaders(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/remove`, {
+      method: "DELETE",
+      headers,
+      body: JSON.stringify({
+        cart_id: payload.cart_id,
+      }),
+      cache: "no-store",
+    });
+
+    const data = await wrapJsonResponse(res, "Failed to remove loyalty points");
+    return data || { success: false, serverError: "Failed to remove loyalty points" };
+  } catch (err: any) {
+    return { success: false, serverError: err?.message || "Failed to remove loyalty points" };
+  }
+};
+
+/**
+ * Claim a loyalty reward using points.
+ *
+ * POST {API_BASE_URL}/api/loyalty/claim_reward
+ * Body: { reward_id: string }
+ */
+export const claimLoyaltyRewardAction = async (
+  payload: ClaimLoyaltyRewardPayload,
+  options: RequestOptions = {},
+): Promise<ClaimLoyaltyRewardResponse> => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+
+  try {
+    const headers = await buildHeaders(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/claim_reward`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        reward_id: payload.reward_id,
+      }),
+      cache: "no-store",
+    });
+
+    const data = await wrapJsonResponse(res, "Failed to claim loyalty reward");
+    return data || { success: false, serverError: "Failed to claim loyalty reward" };
+  } catch (err: any) {
+    return { success: false, serverError: err?.message || "Failed to claim loyalty reward" };
+  }
+};
+
+/**
+ * Fetch customer's claimed loyalty rewards / voucher history.
+ *
+ * GET {API_BASE_URL}/api/loyalty/claims
+ */
+export const getLoyaltyClaimsAction = async (
+  options: RequestOptions = {},
+): Promise<LoyaltyClaimsResponse> => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, count: 0, claims: [] };
+  }
+
+  try {
+    const headers = await buildHeaders(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/claims`, {
+      method: "GET",
+      headers,
+      cache: options.cache || "no-store",
+    });
+
+    const data = await wrapJsonResponse(res, "Failed to fetch loyalty claims");
+    if (data && (Array.isArray(data?.claims) || data?.success)) {
+      return {
+        ...data,
+        count: data.count ?? (Array.isArray(data.claims) ? data.claims.length : 0),
+        claims: Array.isArray(data.claims) ? data.claims : [],
+      };
+    }
+    return { success: false, count: 0, claims: [] };
+  } catch (err: any) {
+    return { success: false, count: 0, claims: [], serverError: err?.message };
+  }
+};
+
+/**
+ * Apply a referral code to the customer's loyalty account.
+ *
+ * POST {API_BASE_URL}/api/loyalty/apply_referral
+ * Body: { referral_code: string }
+ */
+export const applyLoyaltyReferralAction = async (
+  payload: ApplyLoyaltyReferralPayload,
+  options: RequestOptions = {},
+): Promise<ApplyLoyaltyReferralResponse> => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+
+  try {
+    const headers = await buildHeaders(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/apply_referral`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        referral_code: payload.referral_code,
+      }),
+      cache: "no-store",
+    });
+
+    const data = await wrapJsonResponse(res, "Failed to apply referral code");
+    return data || { success: false, serverError: "Failed to apply referral code" };
+  } catch (err: any) {
+    return { success: false, serverError: err?.message || "Failed to apply referral code" };
   }
 };

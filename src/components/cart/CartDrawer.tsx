@@ -81,7 +81,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     availablePoints,
     monetaryValue,
     isApplying: isApplyingLoyalty,
+    isRemoving: isRemovingLoyalty,
     applyPoints,
+    removePoints,
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState<number>(100);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
@@ -708,6 +710,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     >
                       {isApplyingLoyalty ? "Applying..." : "Apply"}
                     </button>
+                    {cart?.id && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await removePoints({ cart_id: String(cart.id) });
+                        }}
+                        disabled={isRemovingLoyalty}
+                        className="px-2.5 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer shrink-0"
+                        title="Remove applied loyalty points from cart"
+                      >
+                        {isRemovingLoyalty ? "Removing..." : "Remove"}
+                      </button>
+                    )}
                   </div>
 
                   {/* Preset chips */}

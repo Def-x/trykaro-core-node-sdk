@@ -169,7 +169,95 @@ var applyLoyaltyPointsAction = async (payload, options = {}) => {
     return { success: false, serverError: err?.message || "Failed to apply loyalty points" };
   }
 };
+var removeLoyaltyPointsAction = async (payload, options = {}) => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+  try {
+    const headers = await buildHeaders3(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/remove`, {
+      method: "DELETE",
+      headers,
+      body: JSON.stringify({
+        cart_id: payload.cart_id
+      }),
+      cache: "no-store"
+    });
+    const data = await wrapJsonResponse(res, "Failed to remove loyalty points");
+    return data || { success: false, serverError: "Failed to remove loyalty points" };
+  } catch (err) {
+    return { success: false, serverError: err?.message || "Failed to remove loyalty points" };
+  }
+};
+var claimLoyaltyRewardAction = async (payload, options = {}) => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+  try {
+    const headers = await buildHeaders3(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/claim_reward`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        reward_id: payload.reward_id
+      }),
+      cache: "no-store"
+    });
+    const data = await wrapJsonResponse(res, "Failed to claim loyalty reward");
+    return data || { success: false, serverError: "Failed to claim loyalty reward" };
+  } catch (err) {
+    return { success: false, serverError: err?.message || "Failed to claim loyalty reward" };
+  }
+};
+var getLoyaltyClaimsAction = async (options = {}) => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, count: 0, claims: [] };
+  }
+  try {
+    const headers = await buildHeaders3(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/claims`, {
+      method: "GET",
+      headers,
+      cache: options.cache || "no-store"
+    });
+    const data = await wrapJsonResponse(res, "Failed to fetch loyalty claims");
+    if (data && (Array.isArray(data?.claims) || data?.success)) {
+      return {
+        ...data,
+        count: data.count ?? (Array.isArray(data.claims) ? data.claims.length : 0),
+        claims: Array.isArray(data.claims) ? data.claims : []
+      };
+    }
+    return { success: false, count: 0, claims: [] };
+  } catch (err) {
+    return { success: false, count: 0, claims: [], serverError: err?.message };
+  }
+};
+var applyLoyaltyReferralAction = async (payload, options = {}) => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+  try {
+    const headers = await buildHeaders3(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/apply_referral`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        referral_code: payload.referral_code
+      }),
+      cache: "no-store"
+    });
+    const data = await wrapJsonResponse(res, "Failed to apply referral code");
+    return data || { success: false, serverError: "Failed to apply referral code" };
+  } catch (err) {
+    return { success: false, serverError: err?.message || "Failed to apply referral code" };
+  }
+};
 
-export { applyDiscount, applyLoyaltyPointsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById };
-//# sourceMappingURL=chunk-VM2GHK7I.js.map
-//# sourceMappingURL=chunk-VM2GHK7I.js.map
+export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction };
+//# sourceMappingURL=chunk-SYNGXWTW.js.map
+//# sourceMappingURL=chunk-SYNGXWTW.js.map

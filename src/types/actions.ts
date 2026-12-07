@@ -134,4 +134,12 @@ export interface StorefrontActions {
   getLoyaltyTransactions?: (params?: { page?: number; per_page?: number; [key: string]: any }, options?: RequestOptions) => Promise<any>;
   /** Apply loyalty points to checkout cart. */
   applyLoyaltyPoints?: (payload: { cart_id: string; points_to_use: number; [key: string]: any }, options?: RequestOptions) => Promise<any>;
+  /** Remove applied loyalty points from checkout cart. */
+  removeLoyaltyPoints?: (payload: { cart_id: string; [key: string]: any }, options?: RequestOptions) => Promise<any>;
+  /** Claim a loyalty reward by reward ID. */
+  claimLoyaltyReward?: (payload: { reward_id: string; [key: string]: any }, options?: RequestOptions) => Promise<any>;
+  /** Fetch customer's claimed loyalty rewards/vouchers. */
+  getLoyaltyClaims?: (options?: RequestOptions) => Promise<any>;
+  /** Apply a referral code to the customer's loyalty account. */
+  applyLoyaltyReferral?: (payload: { referral_code: string; [key: string]: any }, options?: RequestOptions) => Promise<any>;
 }

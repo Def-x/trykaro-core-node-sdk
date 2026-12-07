@@ -32,11 +32,40 @@ export interface LoyaltyProfileResponse {
 
 export interface LoyaltyRewardItem {
   id: string | number;
-  title: string;
-  description?: string;
-  points_required: number;
+  sku?: string | null;
+  sku_code?: string | null;
+  name?: string;
+  title?: string;
+  subtitle?: string | null;
+  description?: string | null;
+  image_url?: string | null;
+  banner_image_url?: string | null;
+  card_color?: string | null;
+  badge_text?: string | null;
+  points_cost?: number;
+  points_required?: number;
+  reward_type?: string;
+  reward_value_display?: string | null;
+  discount_value?: number;
   discount_amount?: number;
   discount_type?: "percentage" | "fixed" | string;
+  max_discount_amount?: number | null;
+  min_cart_value?: number | null;
+  product_scope?: string | null;
+  free_product_id?: string | null;
+  free_variant_id?: string | null;
+  max_product_price?: number | null;
+  free_product_option?: any;
+  redemption_validity_days?: number | null;
+  validity?: string | null;
+  stackable?: boolean;
+  terms_and_conditions?: string | null;
+  redemption_instructions?: string | null;
+  usage_limit_per_customer?: number | null;
+  claims_used?: number;
+  points_needed?: number;
+  ineligibility_reason?: string | null;
+  can_claim?: boolean;
   is_claimed?: boolean;
   code?: string;
   expires_at?: string;
@@ -64,6 +93,75 @@ export interface ApplyLoyaltyPointsResponse {
   points_to_use?: number;
   discount_amount?: number;
   cart?: any;
+  serverError?: string;
+  message?: string;
+  [key: string]: any;
+}
+
+export interface RemoveLoyaltyPointsPayload {
+  cart_id: string | number;
+  region_id?: string | null;
+}
+
+export interface RemoveLoyaltyPointsResponse {
+  success?: boolean;
+  cart_id?: string | number;
+  cart?: any;
+  serverError?: string;
+  message?: string;
+  [key: string]: any;
+}
+
+export interface ClaimLoyaltyRewardPayload {
+  reward_id: string | number;
+}
+
+export interface ClaimLoyaltyRewardResponse {
+  success?: boolean;
+  claim?: LoyaltyClaimItem;
+  voucher_code?: string;
+  coupon_code?: string;
+  code?: string;
+  serverError?: string;
+  message?: string;
+  [key: string]: any;
+}
+
+export interface LoyaltyClaimItem {
+  id: string | number;
+  reward_id?: string | number;
+  reward_name?: string;
+  name?: string;
+  voucher_code?: string;
+  coupon_code?: string;
+  code?: string;
+  discount_code?: string;
+  status?: string;
+  points_spent?: number;
+  points_cost?: number;
+  reward_value_display?: string | null;
+  expires_at?: string | null;
+  claimed_at?: string | null;
+  created_at?: string | null;
+  [key: string]: any;
+}
+
+export interface LoyaltyClaimsResponse {
+  success: boolean;
+  count: number;
+  claims: LoyaltyClaimItem[];
+  serverError?: string;
+  message?: string;
+  [key: string]: any;
+}
+
+export interface ApplyLoyaltyReferralPayload {
+  referral_code: string;
+}
+
+export interface ApplyLoyaltyReferralResponse {
+  success?: boolean;
+  referral_code?: string;
   serverError?: string;
   message?: string;
   [key: string]: any;
@@ -100,11 +198,14 @@ export interface LoyaltyTransactionMetadata {
 
 export interface LoyaltyTransaction {
   id: string;
+  title?: string | null;
+  description?: string | null;
   transaction_type: "earned" | "redeemed" | "expired" | string;
   points: number;
   status: "completed" | "pending" | "failed" | string;
   source_type: string;
   source_id?: string;
+  order_reference?: string | null;
   created_at: string;
   metadata?: LoyaltyTransactionMetadata | null;
   [key: string]: any;
