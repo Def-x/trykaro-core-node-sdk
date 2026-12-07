@@ -642,11 +642,11 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
         cancel_url:
           (config as any)?.paymentCancelUrl ||
           (config as any)?.cancelUrl ||
-          (origin ? `${origin}/cart` : undefined),
+          (origin ? `${origin}/cart?payment_status=cancelled` : undefined),
         failure_url:
           (config as any)?.paymentFailureUrl ||
           (config as any)?.failureUrl ||
-          (origin ? `${origin}/checkout` : undefined),
+          (origin ? `${origin}/cart?payment_status=failed` : undefined),
       };
 
       // ── 1. Redirect Gateways (PhonePe / Cashfree / Paytm / PayU) ──────────

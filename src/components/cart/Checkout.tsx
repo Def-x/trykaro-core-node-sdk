@@ -570,11 +570,11 @@ const OrderInfo: React.FC<OrderInfoProps> = ({
       cancel_url:
         (config as any)?.paymentCancelUrl ||
         (config as any)?.cancelUrl ||
-        (origin ? `${origin}/cart` : undefined),
+        (origin ? `${origin}/cart?payment_status=cancelled` : undefined),
       failure_url:
         (config as any)?.paymentFailureUrl ||
         (config as any)?.failureUrl ||
-        (origin ? `${origin}/checkout` : undefined),
+        (origin ? `${origin}/cart?payment_status=failed` : undefined),
     };
 
     if (isRedirectGateway) {
