@@ -94,6 +94,25 @@ export const ViewCart: React.FC<ViewCartProps> = ({ enableFastCheckout = false }
     prevDiscountIdRef.current = activeDiscountId;
   }, [activeDiscountId, items?.length, toast]);
 
+  // Show feedback when redirected back from payment gateway with cancelled/failed status
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("payment_status");
+    if (!status) return;
+
+    if (status === "cancelled") {
+      toast?.info?.("Payment was cancelled. You can try again anytime.");
+    } else if (status === "failed") {
+      toast?.error?.("Payment failed. Please try again.");
+    }
+
+    params.delete("payment_status");
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", nextUrl);
+  }, [toast]);
+
   return (
     <div className="mx-4 md:mx-[24px] my-[100px] flex justify-center">
       {isLoading || isPaymentRedirecting ? (
