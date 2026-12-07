@@ -633,6 +633,21 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
       const rawUserId = auth?.userId ?? auth?.user?.id ?? null;
       const userId: string | null = rawUserId != null ? String(rawUserId) : null;
       const currency = config?.currency ?? "INR";
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const paymentUrls = {
+        success_url:
+          (config as any)?.paymentSuccessUrl ||
+          (config as any)?.successUrl ||
+          (origin ? `${origin}/account/orders` : undefined),
+        cancel_url:
+          (config as any)?.paymentCancelUrl ||
+          (config as any)?.cancelUrl ||
+          (origin ? `${origin}/cart` : undefined),
+        failure_url:
+          (config as any)?.paymentFailureUrl ||
+          (config as any)?.failureUrl ||
+          (origin ? `${origin}/checkout` : undefined),
+      };
 
       // ── 1. Redirect Gateways (PhonePe / Cashfree / Paytm / PayU) ──────────
       if (isRedirectGateway) {
@@ -648,7 +663,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
           return;
         }
 
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
 
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Failed to create order");
@@ -737,7 +752,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
           return;
         }
 
-        const orderRes = await createOrderFn(cart.id);
+        const orderRes = await createOrderFn(cart.id, paymentUrls);
 
         if (orderRes?.serverError || orderRes?.error) {
           toast?.error?.(orderRes.serverError || orderRes.error || "Payment order creation failed");

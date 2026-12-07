@@ -190,13 +190,21 @@ export const deleteLineItemAction = async (lineItemId: string | number, options:
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
 
+const buildCartPaymentBody = (cartId: string, options: RequestOptions = {}) => {
+  const body: Record<string, any> = { cart_id: cartId };
+  if (options.success_url) body.success_url = options.success_url;
+  if (options.cancel_url) body.cancel_url = options.cancel_url;
+  if (options.failure_url) body.failure_url = options.failure_url;
+  return JSON.stringify(body);
+};
+
 export const createRazorpayOrderAction = async (cartId: string, options: RequestOptions = {}): Promise<any> =>
   requestJson(
     `${getApiBaseUrl(options)}/api/cart_payments`,
     {
       method: "POST",
       headers: await buildHeaders({ ...options, requireAuth: true }),
-      body: JSON.stringify({ cart_id: cartId }),
+      body: buildCartPaymentBody(cartId, options),
       cache: "no-store",
     },
     "Failed to create Razorpay order",
@@ -225,7 +233,7 @@ export const createCartPaymentAction = async (cartId: string, options: RequestOp
     {
       method: "POST",
       headers: await buildHeaders({ ...options, requireAuth: true }),
-      body: JSON.stringify({ cart_id: cartId }),
+      body: buildCartPaymentBody(cartId, options),
       cache: "no-store",
     },
     "Failed to create cart payment",
