@@ -1022,6 +1022,83 @@ var useLoyalty = (options = {}) => {
   };
 };
 
+// src/utils/loyaltyCodeMatch.ts
+var getClaimCode = (claim) => String(
+  claim?.voucher_code || claim?.coupon_code || claim?.code || claim?.discount_code || ""
+).trim();
+var getActiveClaims = (claims = []) => (claims || []).filter((claim) => {
+  const code = getClaimCode(claim);
+  if (!code) return false;
+  if (!claim?.status) return true;
+  return ["active", "claimed", "available"].includes(
+    String(claim.status).toLowerCase()
+  );
+});
+var canStackMoreDiscounts = (appliedDiscounts = []) => appliedDiscounts.length === 0 || appliedDiscounts.every((d) => Boolean(d?.stackable));
+var isAlreadyApplied = (item, appliedDiscounts = []) => {
+  if (!appliedDiscounts.length) return false;
+  const itemCode = String(item.code || "").trim().toLowerCase();
+  return appliedDiscounts.some((d) => {
+    const appliedCode = String(d?.code || "").trim().toLowerCase();
+    if (itemCode && appliedCode && itemCode === appliedCode) return true;
+    if (item.id != null && (d?.discount_id === item.id || d?.id === item.id)) {
+      return true;
+    }
+    return false;
+  });
+};
+var filterDiscountsAndClaims = (query, discounts = [], claims = [], appliedDiscounts = []) => {
+  const activeClaims = getActiveClaims(claims).filter(
+    (c) => !isAlreadyApplied({ code: getClaimCode(c) }, appliedDiscounts)
+  );
+  const unappliedDiscounts = (discounts || []).filter(
+    (d) => !isAlreadyApplied({ id: d?.id, code: d?.code }, appliedDiscounts)
+  );
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return {
+      filteredDiscounts: unappliedDiscounts,
+      filteredClaims: activeClaims
+    };
+  }
+  const filteredDiscounts = unappliedDiscounts.filter((d) => {
+    const code = String(d?.code || "").toLowerCase();
+    const name = String(d?.name || "").toLowerCase();
+    const val = String(d?.display_action_value || "").toLowerCase();
+    return code.includes(q) || name.includes(q) || val.includes(q);
+  });
+  const filteredClaims = activeClaims.filter((c) => {
+    const code = getClaimCode(c).toLowerCase();
+    const name = String(c?.reward_name || c?.name || "").toLowerCase();
+    return code.includes(q) || name.includes(q);
+  });
+  return { filteredDiscounts, filteredClaims };
+};
+var resolveEnteredCodeTarget = (rawCode, discounts = [], claims = [], isLoyaltyEnabled = false) => {
+  const code = String(rawCode || "").trim();
+  const normalized = code.toLowerCase();
+  const matchedClaim = getActiveClaims(claims).find(
+    (c) => getClaimCode(c).toLowerCase() === normalized
+  );
+  if (matchedClaim) {
+    return { type: "claim", code: getClaimCode(matchedClaim), claim: matchedClaim };
+  }
+  const matchedDiscount = (discounts || []).find(
+    (d) => String(d?.code || "").trim().toLowerCase() === normalized
+  );
+  if (matchedDiscount) {
+    return {
+      type: "discount",
+      code: String(matchedDiscount.code).trim(),
+      discount: matchedDiscount
+    };
+  }
+  if (isLoyaltyEnabled && /^REF[-_]/i.test(code)) {
+    return { type: "referral", code };
+  }
+  return { type: "discount", code };
+};
+
 // src/hooks/usePaymentGateway.ts
 function usePaymentGateway() {
   const { config, orgData } = useCore();
@@ -1158,6 +1235,12 @@ var FastCheckoutDrawer = ({
   } = usePaymentGateway();
   const token = auth?.token ?? auth?.access_token ?? null;
   const isSignedIn = Boolean((auth?.isSignedIn ?? false) && token);
+  const {
+    isLoyaltyEnabled,
+    claims,
+    isApplyingReferral,
+    applyReferral
+  } = useLoyalty({ autoFetch: Boolean(token) });
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [isOtpSent, setIsOtpSent] = useState(false);
@@ -1190,6 +1273,7 @@ var FastCheckoutDrawer = ({
   const [cartMismatch, setCartMismatch] = useState(null);
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
+  const [couponError, setCouponError] = useState(null);
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
   const [discountsLoading, setDiscountsLoading] = useState(false);
   useEffect(() => {
@@ -1310,9 +1394,47 @@ var FastCheckoutDrawer = ({
     String(cart?.display_adjustment_total ?? "").replace(/[^0-9.]/g, "") || String(cart?.adjustment_total != null ? Number(cart.adjustment_total) / 100 : 0)
   ) || 0;
   const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
+  const canStackMore = canStackMoreDiscounts(appliedDiscounts);
+  const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
+    couponCode,
+    availableDiscounts,
+    isLoyaltyEnabled ? claims : [],
+    appliedDiscounts
+  );
   const applyCouponByCode = async (codeToApply) => {
-    if (!codeToApply.trim() || !cart?.id || !actions?.applyDiscount) {
-      toast?.error?.("Unable to apply discount");
+    const rawCode = codeToApply.trim();
+    if (!rawCode) {
+      const msg = "Please enter a code";
+      setCouponError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+    setCouponError(null);
+    const target = resolveEnteredCodeTarget(
+      rawCode,
+      availableDiscounts,
+      isLoyaltyEnabled ? claims : [],
+      isLoyaltyEnabled
+    );
+    if (target.type === "referral") {
+      try {
+        setCouponApplying(true);
+        const res = await applyReferral(target.code);
+        if (res?.success) {
+          setCouponCode("");
+          setCouponError(null);
+        } else {
+          setCouponError(res?.serverError || res?.message || "Failed to apply referral code");
+        }
+      } finally {
+        setCouponApplying(false);
+      }
+      return;
+    }
+    if (!cart?.id || !actions?.applyDiscount) {
+      const msg = "Unable to apply discount";
+      setCouponError(msg);
+      toast?.error?.(msg);
       return;
     }
     try {
@@ -1320,22 +1442,29 @@ var FastCheckoutDrawer = ({
       const res = await actions.applyDiscount({
         token,
         cart_id: cart.id,
-        code: codeToApply.trim(),
+        code: target.code,
         source: "web",
         region_id: config?.regionId,
         apiBaseUrl: config?.apiBaseUrl,
         orgId: config?.storeId
       });
       if (res?.serverError || res?.error) {
-        toast?.error?.(res.serverError || res.error || "Invalid coupon code");
+        const msg = res.serverError || res.error || res?.data?.error || "Invalid coupon code";
+        setCouponError(msg);
+        toast?.error?.(msg);
         return;
       }
-      toast?.success?.(`Coupon "${codeToApply.trim()}" applied! \u{1F389}`);
+      toast?.success?.(
+        target.type === "claim" ? `Reward "${target.code}" applied! \u{1F389}` : `Coupon "${target.code}" applied! \u{1F389}`
+      );
       setCouponCode("");
+      setCouponError(null);
       const updatedCart = res?.cart ?? res;
       setCart(updatedCart);
     } catch (err) {
-      toast?.error?.(err?.message || "Failed to apply coupon");
+      const msg = err?.data?.error || err?.message || "Failed to apply coupon";
+      setCouponError(msg);
+      toast?.error?.(msg);
     } finally {
       setCouponApplying(false);
     }
@@ -1908,26 +2037,36 @@ var FastCheckoutDrawer = ({
                   ] }),
                   activeDiscount && /* @__PURE__ */ jsx("span", { className: "text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full", children: "Applied" })
                 ] }),
-                activeDiscount ? /* @__PURE__ */ jsxs("div", { className: "p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800", children: [
-                  /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2", children: [
-                    /* @__PURE__ */ jsx("span", { children: "\u2705" }),
-                    /* @__PURE__ */ jsxs("div", { children: [
-                      /* @__PURE__ */ jsx("p", { className: "font-bold tracking-wide text-xs", children: activeDiscount.code || activeDiscount.display_action_value || "Coupon Applied" }),
-                      /* @__PURE__ */ jsx("p", { className: "text-[11px] text-emerald-600 font-medium", children: totalSavings > 0 ? `You save ${formatCurrency(totalSavings)}` : "Discount applied to order" })
-                    ] })
-                  ] }),
-                  /* @__PURE__ */ jsx(
-                    "button",
-                    {
-                      type: "button",
-                      onClick: () => handleRemoveCoupon(activeDiscount.id || activeDiscount.discount_id),
-                      disabled: couponApplying,
-                      className: "text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors",
-                      children: couponApplying ? "..." : "Remove"
-                    }
-                  )
-                ] }) : (
-                  /* Coupon Input Form */
+                appliedDiscounts.length > 0 && /* @__PURE__ */ jsx("div", { className: "space-y-1.5 mb-2.5", children: appliedDiscounts.map((discount, idx) => /* @__PURE__ */ jsxs(
+                  "div",
+                  {
+                    className: "p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800",
+                    children: [
+                      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 min-w-0", children: [
+                        /* @__PURE__ */ jsx("span", { children: "\u2705" }),
+                        /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+                          /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5 flex-wrap", children: [
+                            /* @__PURE__ */ jsx("p", { className: "font-bold tracking-wide text-xs truncate", children: discount.code || discount.display_action_value || "Coupon Applied" }),
+                            discount.stackable && /* @__PURE__ */ jsx("span", { className: "text-[10px] font-semibold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded", children: "Stackable" })
+                          ] }),
+                          /* @__PURE__ */ jsx("p", { className: "text-[11px] text-emerald-600 font-medium", children: discount.display_action_value || (totalSavings > 0 ? `You save ${formatCurrency(totalSavings)}` : "Discount applied to order") })
+                        ] })
+                      ] }),
+                      /* @__PURE__ */ jsx(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: () => handleRemoveCoupon(discount.id || discount.discount_id),
+                          disabled: couponApplying,
+                          className: "text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors shrink-0",
+                          children: couponApplying ? "..." : "Remove"
+                        }
+                      )
+                    ]
+                  },
+                  discount.id || discount.discount_id || discount.code || idx
+                )) }),
+                canStackMore && /* @__PURE__ */ jsxs(Fragment, { children: [
                   /* @__PURE__ */ jsxs(
                     "form",
                     {
@@ -1941,9 +2080,12 @@ var FastCheckoutDrawer = ({
                           "input",
                           {
                             type: "text",
-                            placeholder: "ENTER COUPON CODE",
+                            placeholder: appliedDiscounts.length > 0 ? "ADD ANOTHER STACKABLE CODE" : "ENTER COUPON, REWARD OR REFERRAL CODE",
                             value: couponCode,
-                            onChange: (e) => setCouponCode(e.target.value.toUpperCase()),
+                            onChange: (e) => {
+                              setCouponCode(e.target.value.toUpperCase());
+                              if (couponError) setCouponError(null);
+                            },
                             className: "flex-1 px-3 py-2 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400 bg-white"
                           }
                         ),
@@ -1951,50 +2093,85 @@ var FastCheckoutDrawer = ({
                           "button",
                           {
                             type: "submit",
-                            disabled: couponApplying || !couponCode.trim(),
+                            disabled: couponApplying || isApplyingReferral || !couponCode.trim(),
                             className: "px-4 py-2 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 tracking-wider shadow-xs",
                             style: { backgroundColor: primaryColor },
-                            children: couponApplying ? "..." : "APPLY"
+                            children: couponApplying || isApplyingReferral ? "..." : "APPLY"
                           }
                         )
                       ]
                     }
-                  )
-                ),
-                !activeDiscount && availableDiscounts.length > 0 && /* @__PURE__ */ jsxs("div", { className: "mt-2.5 pt-2 border-t border-gray-200/60 space-y-1.5", children: [
-                  /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-gray-500", children: "Available offers:" }),
-                  /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: availableDiscounts.map((coupon) => {
-                    const code = coupon.code;
-                    const label = coupon.display_action_value || coupon.name || "Special Offer";
-                    return /* @__PURE__ */ jsxs(
-                      "button",
-                      {
-                        type: "button",
-                        onClick: () => {
-                          if (code) {
-                            setCouponCode(code);
-                            applyCouponByCode(code);
-                          } else if (coupon.id) {
-                            applyCouponById(coupon.id);
-                          }
-                        },
-                        disabled: couponApplying,
-                        className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs",
-                        style: {
-                          color: primaryColor,
-                          borderColor: primaryColor
-                        },
-                        children: [
-                          /* @__PURE__ */ jsxs("span", { children: [
-                            "\u{1F3F7}\uFE0F ",
-                            code ? `${code}` : label
-                          ] }),
-                          /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
-                        ]
-                      },
-                      coupon.code || coupon.id
-                    );
-                  }) })
+                  ),
+                  couponError && /* @__PURE__ */ jsx("p", { className: "mt-1.5 text-xs font-medium text-red-600", children: couponError }),
+                  (filteredDiscounts.length > 0 || isLoyaltyEnabled && filteredClaims.length > 0) && /* @__PURE__ */ jsxs("div", { className: "mt-2.5 pt-2 border-t border-gray-200/60 space-y-2", children: [
+                    filteredDiscounts.length > 0 && /* @__PURE__ */ jsxs("div", { className: "space-y-1.5", children: [
+                      /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-gray-500", children: "Available offers:" }),
+                      /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: filteredDiscounts.map((coupon) => {
+                        const code = coupon.code;
+                        const label = coupon.display_action_value || coupon.name || "Special Offer";
+                        return /* @__PURE__ */ jsxs(
+                          "button",
+                          {
+                            type: "button",
+                            onClick: () => {
+                              if (code) {
+                                setCouponCode(code);
+                                applyCouponByCode(code);
+                              } else if (coupon.id) {
+                                applyCouponById(coupon.id);
+                              }
+                            },
+                            disabled: couponApplying,
+                            className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs",
+                            style: {
+                              color: primaryColor,
+                              borderColor: primaryColor
+                            },
+                            children: [
+                              /* @__PURE__ */ jsxs("span", { children: [
+                                "\u{1F3F7}\uFE0F ",
+                                code ? `${code}` : label
+                              ] }),
+                              /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
+                            ]
+                          },
+                          coupon.code || coupon.id
+                        );
+                      }) })
+                    ] }),
+                    isLoyaltyEnabled && filteredClaims.length > 0 && /* @__PURE__ */ jsxs("div", { className: "space-y-1.5", children: [
+                      /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-[#E65100]", children: "Your claimed rewards:" }),
+                      /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: filteredClaims.map((claim) => {
+                        const code = getClaimCode(claim);
+                        const label = claim.reward_name || claim.name || "Reward";
+                        return /* @__PURE__ */ jsxs(
+                          "button",
+                          {
+                            type: "button",
+                            onClick: () => {
+                              setCouponCode(code);
+                              applyCouponByCode(code);
+                            },
+                            disabled: couponApplying,
+                            className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed border-[#E65100] text-[#E65100] bg-orange-50/60 transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 shadow-2xs",
+                            children: [
+                              /* @__PURE__ */ jsxs("span", { children: [
+                                "\u{1F381} ",
+                                code
+                              ] }),
+                              /* @__PURE__ */ jsxs("span", { className: "text-[10px] text-gray-600 font-medium truncate max-w-[110px]", children: [
+                                "(",
+                                label,
+                                ")"
+                              ] }),
+                              /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
+                            ]
+                          },
+                          claim.id
+                        );
+                      }) })
+                    ] })
+                  ] })
                 ] })
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-xl border border-gray-200/80 p-4 shadow-xs", children: [
@@ -2583,6 +2760,7 @@ var CartDrawer = ({
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
+  const [couponError, setCouponError] = useState(null);
   const [availableDiscounts, setAvailableDiscounts] = useState([]);
   const [discountsLoading, setDiscountsLoading] = useState(false);
   const {
@@ -2632,10 +2810,13 @@ var CartDrawer = ({
     isLoyaltyEnabled,
     availablePoints,
     monetaryValue,
+    claims,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
+    isApplyingReferral,
     applyPoints,
-    removePoints
+    removePoints,
+    applyReferral
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState(100);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
@@ -2694,6 +2875,7 @@ var CartDrawer = ({
     (c) => c.code || c.id || c.name || c.display_action_value || c.discount_id
   );
   const activeDiscount = appliedDiscounts[0] || null;
+  const canStackMore = canStackMoreDiscounts(appliedDiscounts);
   useEffect(() => {
     if (!actions?.getAvailableDiscounts || !cart?.id) return;
     let isMounted = true;
@@ -2718,9 +2900,46 @@ var CartDrawer = ({
       isMounted = false;
     };
   }, [actions, cart?.id, token, config?.regionId, config?.apiBaseUrl, config?.storeId]);
+  const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
+    couponCode,
+    availableDiscounts,
+    isLoyaltyEnabled ? claims : [],
+    appliedDiscounts
+  );
   const applyCouponByCode = async (codeToApply) => {
-    if (!codeToApply.trim() || !cart?.id || !actions?.applyDiscount) {
-      toast?.error?.("Unable to apply discount");
+    const rawCode = codeToApply.trim();
+    if (!rawCode) {
+      const msg = "Please enter a code";
+      setCouponError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+    setCouponError(null);
+    const target = resolveEnteredCodeTarget(
+      rawCode,
+      availableDiscounts,
+      isLoyaltyEnabled ? claims : [],
+      isLoyaltyEnabled
+    );
+    if (target.type === "referral") {
+      try {
+        setCouponApplying(true);
+        const res = await applyReferral(target.code);
+        if (res?.success) {
+          setCouponCode("");
+          setCouponError(null);
+        } else {
+          setCouponError(res?.serverError || res?.message || "Failed to apply referral code");
+        }
+      } finally {
+        setCouponApplying(false);
+      }
+      return;
+    }
+    if (!cart?.id || !actions?.applyDiscount) {
+      const msg = "Unable to apply discount";
+      setCouponError(msg);
+      toast?.error?.(msg);
       return;
     }
     try {
@@ -2728,22 +2947,29 @@ var CartDrawer = ({
       const res = await actions.applyDiscount({
         token,
         cart_id: cart.id,
-        code: codeToApply.trim(),
+        code: target.code,
         source: "web",
         region_id: config?.regionId,
         apiBaseUrl: config?.apiBaseUrl,
         orgId: config?.storeId
       });
       if (res?.serverError || res?.error) {
-        toast?.error?.(res.serverError || res.error || "Invalid coupon code");
+        const msg = res.serverError || res.error || res?.data?.error || "Invalid coupon code";
+        setCouponError(msg);
+        toast?.error?.(msg);
         return;
       }
-      toast?.success?.(`Coupon "${codeToApply.trim()}" applied! \u{1F389}`);
+      toast?.success?.(
+        target.type === "claim" ? `Reward "${target.code}" applied! \u{1F389}` : `Coupon "${target.code}" applied! \u{1F389}`
+      );
       setCouponCode("");
+      setCouponError(null);
       const updatedCart = res?.cart ?? res;
       setCart(updatedCart);
     } catch (err) {
-      toast?.error?.(err?.message || "Failed to apply coupon");
+      const msg = err?.data?.error || err?.message || "Failed to apply coupon";
+      setCouponError(msg);
+      toast?.error?.(msg);
     } finally {
       setCouponApplying(false);
     }
@@ -3017,34 +3243,47 @@ var CartDrawer = ({
                 ] }),
                 activeDiscount && /* @__PURE__ */ jsx("span", { className: "text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full", children: "Applied" })
               ] }),
-              activeDiscount ? /* @__PURE__ */ jsxs("div", { className: "p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800", children: [
-                /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2", children: [
-                  /* @__PURE__ */ jsx("span", { children: "\u2705" }),
-                  /* @__PURE__ */ jsxs("div", { children: [
-                    /* @__PURE__ */ jsx("p", { className: "font-bold tracking-wide text-xs", children: activeDiscount.code || activeDiscount.display_action_value || "Coupon Applied" }),
-                    /* @__PURE__ */ jsx("p", { className: "text-[11px] text-emerald-600 font-medium", children: rawPromoTotal > 0 ? `You save ${formatCurrency(rawPromoTotal)}` : "Discount applied to order" })
-                  ] })
-                ] }),
-                /* @__PURE__ */ jsx(
-                  "button",
-                  {
-                    type: "button",
-                    onClick: () => handleRemoveCoupon(activeDiscount.id || activeDiscount.discount_id),
-                    disabled: couponApplying,
-                    className: "text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors",
-                    children: couponApplying ? "..." : "Remove"
-                  }
-                )
-              ] }) : (
-                /* Coupon Input Form - Visible & Accessible by Default */
+              appliedDiscounts.length > 0 && /* @__PURE__ */ jsx("div", { className: "space-y-1.5 mb-2.5", children: appliedDiscounts.map((discount, idx) => /* @__PURE__ */ jsxs(
+                "div",
+                {
+                  className: "p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800",
+                  children: [
+                    /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 min-w-0", children: [
+                      /* @__PURE__ */ jsx("span", { children: "\u2705" }),
+                      /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+                        /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5 flex-wrap", children: [
+                          /* @__PURE__ */ jsx("p", { className: "font-bold tracking-wide text-xs truncate", children: discount.code || discount.display_action_value || "Coupon Applied" }),
+                          discount.stackable && /* @__PURE__ */ jsx("span", { className: "text-[10px] font-semibold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded", children: "Stackable" })
+                        ] }),
+                        /* @__PURE__ */ jsx("p", { className: "text-[11px] text-emerald-600 font-medium", children: discount.display_action_value || (rawPromoTotal > 0 ? `You save ${formatCurrency(rawPromoTotal)}` : "Discount applied to order") })
+                      ] })
+                    ] }),
+                    /* @__PURE__ */ jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => handleRemoveCoupon(discount.id || discount.discount_id),
+                        disabled: couponApplying,
+                        className: "text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors shrink-0",
+                        children: couponApplying ? "..." : "Remove"
+                      }
+                    )
+                  ]
+                },
+                discount.id || discount.discount_id || discount.code || idx
+              )) }),
+              canStackMore && /* @__PURE__ */ jsxs(Fragment, { children: [
                 /* @__PURE__ */ jsxs("form", { onSubmit: handleApplyCoupon, className: "flex gap-2", children: [
                   /* @__PURE__ */ jsx(
                     "input",
                     {
                       type: "text",
-                      placeholder: "ENTER COUPON CODE",
+                      placeholder: appliedDiscounts.length > 0 ? "ADD ANOTHER STACKABLE CODE" : "ENTER COUPON, REWARD OR REFERRAL CODE",
                       value: couponCode,
-                      onChange: (e) => setCouponCode(e.target.value.toUpperCase()),
+                      onChange: (e) => {
+                        setCouponCode(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      },
                       className: "flex-1 px-3 py-2 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400 bg-white"
                     }
                   ),
@@ -3052,48 +3291,83 @@ var CartDrawer = ({
                     "button",
                     {
                       type: "submit",
-                      disabled: couponApplying || !couponCode.trim(),
+                      disabled: couponApplying || isApplyingReferral || !couponCode.trim(),
                       className: "px-4 py-2 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 tracking-wider shadow-xs",
                       style: { backgroundColor: primaryColor },
-                      children: couponApplying ? "..." : "APPLY"
+                      children: couponApplying || isApplyingReferral ? "..." : "APPLY"
                     }
                   )
+                ] }),
+                couponError && /* @__PURE__ */ jsx("p", { className: "mt-1.5 text-xs font-medium text-red-600", children: couponError }),
+                (filteredDiscounts.length > 0 || isLoyaltyEnabled && filteredClaims.length > 0) && /* @__PURE__ */ jsxs("div", { className: "mt-2.5 pt-2 border-t border-gray-200/60 space-y-2", children: [
+                  filteredDiscounts.length > 0 && /* @__PURE__ */ jsxs("div", { className: "space-y-1.5", children: [
+                    /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-gray-500", children: "Available coupons:" }),
+                    /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: filteredDiscounts.map((coupon) => {
+                      const code = coupon.code;
+                      const label = coupon.display_action_value || coupon.name || "Special Offer";
+                      return /* @__PURE__ */ jsxs(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: () => {
+                            if (code) {
+                              setCouponCode(code);
+                              applyCouponByCode(code);
+                            } else if (coupon.id) {
+                              applyCouponById(coupon.id);
+                            }
+                          },
+                          disabled: couponApplying,
+                          className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs",
+                          style: {
+                            color: primaryColor,
+                            borderColor: primaryColor
+                          },
+                          children: [
+                            /* @__PURE__ */ jsxs("span", { children: [
+                              "\u{1F3F7}\uFE0F ",
+                              code ? `${code}` : label
+                            ] }),
+                            /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
+                          ]
+                        },
+                        coupon.code || coupon.id
+                      );
+                    }) })
+                  ] }),
+                  isLoyaltyEnabled && filteredClaims.length > 0 && /* @__PURE__ */ jsxs("div", { className: "space-y-1.5", children: [
+                    /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-[#E65100]", children: "Your claimed rewards:" }),
+                    /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: filteredClaims.map((claim) => {
+                      const code = getClaimCode(claim);
+                      const label = claim.reward_name || claim.name || "Reward";
+                      return /* @__PURE__ */ jsxs(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: () => {
+                            setCouponCode(code);
+                            applyCouponByCode(code);
+                          },
+                          disabled: couponApplying,
+                          className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed border-[#E65100] text-[#E65100] bg-orange-50/60 transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 shadow-2xs",
+                          children: [
+                            /* @__PURE__ */ jsxs("span", { children: [
+                              "\u{1F381} ",
+                              code
+                            ] }),
+                            /* @__PURE__ */ jsxs("span", { className: "text-[10px] text-gray-600 font-medium truncate max-w-[110px]", children: [
+                              "(",
+                              label,
+                              ")"
+                            ] }),
+                            /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
+                          ]
+                        },
+                        claim.id
+                      );
+                    }) })
+                  ] })
                 ] })
-              ),
-              !activeDiscount && availableDiscounts.length > 0 && /* @__PURE__ */ jsxs("div", { className: "mt-2.5 pt-2 border-t border-gray-200/60 space-y-1.5", children: [
-                /* @__PURE__ */ jsx("p", { className: "text-[11px] font-[var(--font-medium)] text-gray-500", children: "Available coupons:" }),
-                /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5", children: availableDiscounts.map((coupon) => {
-                  const code = coupon.code;
-                  const label = coupon.display_action_value || coupon.name || "Special Offer";
-                  return /* @__PURE__ */ jsxs(
-                    "button",
-                    {
-                      type: "button",
-                      onClick: () => {
-                        if (code) {
-                          setCouponCode(code);
-                          applyCouponByCode(code);
-                        } else if (coupon.id) {
-                          applyCouponById(coupon.id);
-                        }
-                      },
-                      disabled: couponApplying,
-                      className: "px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs",
-                      style: {
-                        color: primaryColor,
-                        borderColor: primaryColor
-                      },
-                      children: [
-                        /* @__PURE__ */ jsxs("span", { children: [
-                          "\u{1F3F7}\uFE0F ",
-                          code ? `${code}` : label
-                        ] }),
-                        /* @__PURE__ */ jsx("span", { className: "text-[10px] text-emerald-600 font-bold uppercase", children: "\u2022 Apply" })
-                      ]
-                    },
-                    coupon.code || coupon.id
-                  );
-                }) })
               ] })
             ] }),
             isLoyaltyEnabled && items.length > 0 && token && availablePoints > 0 && /* @__PURE__ */ jsxs("div", { className: "my-2.5 p-3 bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-white border border-amber-200/80 rounded-xl shadow-xs", children: [
@@ -7010,10 +7284,13 @@ var CouponSection = () => {
     isLoyaltyEnabled,
     availablePoints,
     monetaryValue,
+    claims,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
+    isApplyingReferral,
     applyPoints,
-    removePoints
+    removePoints,
+    applyReferral
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState(100);
@@ -7068,23 +7345,46 @@ var CouponSection = () => {
   const appliedDiscounts = rawDiscounts.filter(
     (coupon) => coupon.code || coupon.id
   );
-  const firstAppliedDiscount = appliedDiscounts?.[0];
-  const showInput = !firstAppliedDiscount || firstAppliedDiscount.stackable;
-  const handleApply = async () => {
-    if (!inputValue.trim()) return;
+  const showInput = canStackMoreDiscounts(appliedDiscounts);
+  const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
+    inputValue,
+    availableDiscountsWithCode,
+    isLoyaltyEnabled ? claims : [],
+    appliedDiscounts
+  );
+  const handleApply = async (overrideCode) => {
+    const rawCode = (overrideCode ?? inputValue).trim();
+    if (!rawCode) return;
     if (!token) {
-      setErrorMessage("Please sign in to apply a coupon");
+      setErrorMessage("Please sign in to apply a code");
       return;
     }
     setIsApplying(true);
     setErrorMessage(null);
     try {
+      const target = resolveEnteredCodeTarget(
+        rawCode,
+        availableDiscountsWithCode,
+        isLoyaltyEnabled ? claims : [],
+        isLoyaltyEnabled
+      );
+      if (target.type === "referral") {
+        const res = await applyReferral(target.code);
+        if (!res?.success) {
+          setErrorMessage(res?.serverError || "Failed to apply referral code");
+          return;
+        }
+        setIsOpen(false);
+        setInputValue("");
+        setErrorMessage(null);
+        return;
+      }
       if (!actions?.applyDiscount) {
         throw new Error("applyDiscount action is not configured");
       }
       const result = await actions.applyDiscount({
         token,
-        code: inputValue.trim(),
+        code: target.code,
         source: "web",
         region_id: config?.regionId,
         apiBaseUrl: config?.apiBaseUrl,
@@ -7263,7 +7563,7 @@ var CouponSection = () => {
           "aria-expanded": isOpen,
           className: "w-full flex items-center justify-between border-t border-b border-[var(--borders)] px-1 py-3 cursor-pointer",
           children: [
-            /* @__PURE__ */ jsx("span", { className: "font-[var(--font-medium)] text-[14px] text-[var(--main)]", children: "\u{1F3F7} Have a coupon code?" }),
+            /* @__PURE__ */ jsx("span", { className: "font-[var(--font-medium)] text-[14px] text-[var(--main)]", children: "\u{1F3F7} Have a coupon, reward, or referral code?" }),
             /* @__PURE__ */ jsx("span", { className: "text-[var(--main)] text-[16px]", children: isOpen ? "\u25B4" : "\u25BE" })
           ]
         }
@@ -7274,29 +7574,29 @@ var CouponSection = () => {
             "input",
             {
               type: "text",
-              "aria-label": "Coupon code",
+              "aria-label": "Coupon, reward, or referral code",
               value: inputValue,
               onChange: (e) => setInputValue(e.target.value),
               onKeyDown: (e) => e.key === "Enter" && handleApply(),
-              placeholder: "ENTER CODE",
+              placeholder: "ENTER COUPON / REWARD / REFERRAL CODE",
               className: "border border-[var(--borders)] rounded-lg px-3 py-2 text-[13px] text-[var(--main)] font-[var(--font-regular)] uppercase tracking-widest outline-none flex-1"
             }
           ),
           /* @__PURE__ */ jsx(
             "button",
             {
-              onClick: handleApply,
-              disabled: isApplying || !inputValue.trim(),
+              onClick: () => handleApply(),
+              disabled: isApplying || isApplyingReferral || !inputValue.trim(),
               className: "text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0",
               style: { background: "var(--core-primary)" },
-              children: isApplying ? "APPLYING..." : "APPLY"
+              children: isApplying || isApplyingReferral ? "APPLYING..." : "APPLY"
             }
           )
         ] }),
         errorMessage && /* @__PURE__ */ jsx("p", { className: "text-red-600 text-[12px] font-[var(--font-regular)]", children: errorMessage }),
-        !discountsLoading && availableDiscountsWithCode.length > 0 && /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-2 mt-1", children: [
+        !discountsLoading && filteredDiscounts.length > 0 && /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-2 mt-1", children: [
           /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-[12px] text-[var(--secondary)]", children: "Available coupons" }),
-          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: availableDiscountsWithCode.map((coupon) => {
+          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: filteredDiscounts.map((coupon) => {
             const endDate = formatEndDate(coupon.end_at);
             const { eligible, reason } = getEligibility(coupon);
             const conditionParts = [];
@@ -7317,10 +7617,11 @@ var CouponSection = () => {
                           applyById(coupon);
                         } else {
                           setInputValue(coupon.code);
+                          handleApply(coupon.code);
                         }
                       },
                       disabled: !eligible || isApplying,
-                      className: `border border-dashed text-[11px] font-[var(--font-bold)] px-3 py-1 rounded ${!eligible || isApplying ? "opacity-40 cursor-not-allowed" : ""}`,
+                      className: `border border-dashed text-[11px] font-[var(--font-bold)] px-3 py-1 rounded ${!eligible || isApplying ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`,
                       style: {
                         color: "var(--core-primary)",
                         borderColor: "var(--core-primary)",
@@ -7337,6 +7638,31 @@ var CouponSection = () => {
                 ]
               },
               coupon?.code || coupon?.id
+            );
+          }) })
+        ] }),
+        isLoyaltyEnabled && filteredClaims.length > 0 && /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-2 mt-1", children: [
+          /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-[12px] text-[#E65100]", children: "Your claimed rewards" }),
+          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: filteredClaims.map((claim) => {
+            const code = getClaimCode(claim);
+            return /* @__PURE__ */ jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setInputValue(code);
+                  handleApply(code);
+                },
+                disabled: isApplying,
+                className: "border border-dashed border-[#E65100] bg-orange-50 text-[#E65100] text-[11px] font-[var(--font-bold)] px-3 py-1 rounded cursor-pointer disabled:opacity-40",
+                children: [
+                  "\u{1F381} ",
+                  code,
+                  " \u2014 ",
+                  claim.reward_name || claim.name || "Reward"
+                ]
+              },
+              claim.id
             );
           }) })
         ] })
@@ -9445,7 +9771,7 @@ var AccountRewardsPage = ({
   className = ""
 }) => {
   const router = useStorefrontRouter(overrideRouter);
-  const { cart, auth, toast } = useCore();
+  const { cart, setCart, auth, toast, actions, config } = useCore();
   const { formatCurrency } = useCurrencyFormat();
   const {
     isLoyaltyEnabled,
@@ -9491,6 +9817,8 @@ var AccountRewardsPage = ({
   const [linkCopied, setLinkCopied] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
   const [copiedClaimId, setCopiedClaimId] = useState(null);
+  const [applyingClaimCode, setApplyingClaimCode] = useState(null);
+  const [removingClaimCode, setRemovingClaimCode] = useState(null);
   const conversionRate = useMemo(() => {
     if (availablePoints > 0 && monetaryValue > 0) {
       return monetaryValue / availablePoints;
@@ -9531,6 +9859,70 @@ var AccountRewardsPage = ({
       return;
     }
     await removePoints({ cart_id: cart.id });
+  };
+  const handleApplyClaimedReward = async (code) => {
+    if (!cart?.id) {
+      toast?.error?.("Please add items to your cart first.");
+      return;
+    }
+    const token = auth?.token ?? auth?.access_token;
+    if (!token) {
+      toast?.error?.("Please sign in to apply a reward.");
+      return;
+    }
+    if (!actions?.applyDiscount) {
+      toast?.error?.("Discount action is not configured.");
+      return;
+    }
+    setApplyingClaimCode(code);
+    try {
+      const result = await actions.applyDiscount({
+        token,
+        code,
+        source: "web",
+        region_id: config?.regionId,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId
+      });
+      if (result?.serverError) {
+        toast?.error?.(result.serverError);
+        return;
+      }
+      setCart?.(result?.cart ?? result);
+      toast?.success?.(`Reward ${code} applied to cart!`);
+    } catch (err) {
+      toast?.error?.(err?.data?.error || err?.message || "Failed to apply claimed reward");
+    } finally {
+      setApplyingClaimCode(null);
+    }
+  };
+  const handleRemoveClaimedReward = async (code, discountId) => {
+    const token = auth?.token ?? auth?.access_token;
+    const removeFn = actions?.removeDiscountById || actions?.removeDiscount;
+    if (!removeFn) {
+      toast?.error?.("Remove discount action is not configured.");
+      return;
+    }
+    setRemovingClaimCode(code);
+    try {
+      const result = await removeFn({
+        token,
+        discount_id: discountId,
+        region_id: config?.regionId,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId
+      });
+      if (result?.serverError) {
+        toast?.error?.(result.serverError);
+        return;
+      }
+      setCart?.(result?.cart ?? result);
+      toast?.success?.(`Reward ${code} removed from cart.`);
+    } catch (err) {
+      toast?.error?.(err?.data?.error || err?.message || "Failed to remove claimed reward");
+    } finally {
+      setRemovingClaimCode(null);
+    }
   };
   const handleCopyClaimCode = async (claimId, code) => {
     if (!code) return;
@@ -10186,123 +10578,205 @@ var AccountRewardsPage = ({
         ] })
       ] })
     ] }) }),
-    activeTab === "redeem" && /* @__PURE__ */ jsx("div", { className: "flex flex-col gap-6", children: /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full", children: [
-      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3 border-b border-gray-100 pb-4", children: [
-        /* @__PURE__ */ jsx("div", { className: "rounded-lg bg-orange-100 p-2 text-[#E65100]", children: /* @__PURE__ */ jsx(AccountShoppingBagIcon, { className: "h-6 w-6" }) }),
-        /* @__PURE__ */ jsxs("div", { children: [
-          /* @__PURE__ */ jsx("h3", { className: "text-base font-bold text-gray-900", children: "Redeem Points on Active Cart" }),
-          /* @__PURE__ */ jsxs("p", { className: "text-xs text-gray-500", children: [
-            "Available: ",
-            /* @__PURE__ */ jsxs("strong", { children: [
-              displayPoints.toLocaleString(),
-              " Points"
-            ] }),
-            " (Worth",
-            " ",
-            /* @__PURE__ */ jsx("strong", { children: formatCurrency(displayMonetaryValue) }),
-            ")"
-          ] })
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxs("div", { className: "mt-6 space-y-4", children: [
-        cart?.id ? /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-gray-50 p-4 border border-gray-200 text-xs", children: [
-          /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-gray-700 mb-1", children: [
-            /* @__PURE__ */ jsx("span", { children: "Active Cart:" }),
-            /* @__PURE__ */ jsx("span", { className: "font-mono text-gray-900", children: cart.id })
-          ] }),
-          /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-gray-700", children: [
-            /* @__PURE__ */ jsx("span", { children: "Items in Cart:" }),
-            /* @__PURE__ */ jsxs("span", { className: "font-semibold text-gray-900", children: [
-              cart.item_count ?? cart.line_items?.length ?? 1,
-              " item(s)"
+    activeTab === "redeem" && /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-6", children: [
+      /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full", children: [
+        /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3 border-b border-gray-100 pb-4", children: [
+          /* @__PURE__ */ jsx("div", { className: "rounded-lg bg-orange-100 p-2 text-[#E65100]", children: /* @__PURE__ */ jsx(AccountShoppingBagIcon, { className: "h-6 w-6" }) }),
+          /* @__PURE__ */ jsxs("div", { children: [
+            /* @__PURE__ */ jsx("h3", { className: "text-base font-bold text-gray-900", children: "Redeem Points on Active Cart" }),
+            /* @__PURE__ */ jsxs("p", { className: "text-xs text-gray-500", children: [
+              "Available: ",
+              /* @__PURE__ */ jsxs("strong", { children: [
+                displayPoints.toLocaleString(),
+                " Points"
+              ] }),
+              " (Worth",
+              " ",
+              /* @__PURE__ */ jsx("strong", { children: formatCurrency(displayMonetaryValue) }),
+              ")"
             ] })
           ] })
-        ] }) : /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-amber-50 p-4 border border-amber-200 text-xs text-amber-800", children: [
-          /* @__PURE__ */ jsx("p", { className: "font-semibold", children: "No active cart found" }),
-          /* @__PURE__ */ jsx("p", { className: "mt-1", children: "Add fabrics to your cart to apply points directly during checkout. You can also test the points application simulator below." })
         ] }),
-        /* @__PURE__ */ jsxs("div", { children: [
-          /* @__PURE__ */ jsx("label", { className: "text-xs font-bold text-gray-700", children: "Points to Use (Minimum: 100 pts)" }),
-          /* @__PURE__ */ jsxs("div", { className: "mt-1 flex items-center gap-2", children: [
-            /* @__PURE__ */ jsx(
-              "input",
-              {
-                type: "number",
-                value: pointsToRedeemInput,
-                onChange: (e) => setPointsToRedeemInput(Number(e.target.value)),
-                max: displayPoints,
-                min: 100,
-                step: 50,
-                className: "flex-1 rounded-lg border border-gray-300 p-2.5 text-sm font-semibold text-gray-900 outline-none focus:border-[#E65100]"
-              }
-            ),
+        /* @__PURE__ */ jsxs("div", { className: "mt-6 space-y-4", children: [
+          cart?.id ? /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-gray-50 p-4 border border-gray-200 text-xs", children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-gray-700 mb-1", children: [
+              /* @__PURE__ */ jsx("span", { children: "Active Cart:" }),
+              /* @__PURE__ */ jsx("span", { className: "font-mono text-gray-900", children: cart.id })
+            ] }),
+            /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-gray-700", children: [
+              /* @__PURE__ */ jsx("span", { children: "Items in Cart:" }),
+              /* @__PURE__ */ jsxs("span", { className: "font-semibold text-gray-900", children: [
+                cart.item_count ?? cart.line_items?.length ?? 1,
+                " item(s)"
+              ] })
+            ] })
+          ] }) : /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-amber-50 p-4 border border-amber-200 text-xs text-amber-800", children: [
+            /* @__PURE__ */ jsx("p", { className: "font-semibold", children: "No active cart found" }),
+            /* @__PURE__ */ jsx("p", { className: "mt-1", children: "Add fabrics to your cart to apply points directly during checkout. You can also test the points application simulator below." })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { children: [
+            /* @__PURE__ */ jsx("label", { className: "text-xs font-bold text-gray-700", children: "Points to Use (Minimum: 100 pts)" }),
+            /* @__PURE__ */ jsxs("div", { className: "mt-1 flex items-center gap-2", children: [
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "number",
+                  value: pointsToRedeemInput,
+                  onChange: (e) => setPointsToRedeemInput(Number(e.target.value)),
+                  max: displayPoints,
+                  min: 100,
+                  step: 50,
+                  className: "flex-1 rounded-lg border border-gray-300 p-2.5 text-sm font-semibold text-gray-900 outline-none focus:border-[#E65100]"
+                }
+              ),
+              /* @__PURE__ */ jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setPointsToRedeemInput(displayPoints),
+                  className: "rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer",
+                  children: "Use Max"
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2 pt-1", children: [100, 250, 500, 1e3].map((preset) => /* @__PURE__ */ jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setPointsToRedeemInput(preset),
+              className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-orange-50 hover:border-orange-300 hover:text-[#E65100] transition-colors cursor-pointer",
+              children: [
+                preset,
+                " Pts (",
+                formatCurrency(preset * conversionRate),
+                ")"
+              ]
+            },
+            preset
+          )) }),
+          /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800", children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between font-bold text-sm", children: [
+              /* @__PURE__ */ jsx("span", { children: "Estimated Savings:" }),
+              /* @__PURE__ */ jsxs("span", { className: "text-emerald-700", children: [
+                "-",
+                formatCurrency(pointsToRedeemInput * conversionRate)
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxs("p", { className: "mt-1 text-[11px] text-emerald-600", children: [
+              "Remaining balance after redemption:",
+              " ",
+              /* @__PURE__ */ jsxs("strong", { children: [
+                Math.max(0, displayPoints - pointsToRedeemInput).toLocaleString(),
+                " Points"
+              ] })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-2 sm:flex-row", children: [
             /* @__PURE__ */ jsx(
               "button",
               {
                 type: "button",
-                onClick: () => setPointsToRedeemInput(displayPoints),
-                className: "rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer",
-                children: "Use Max"
+                onClick: handleApplyCheckoutPoints,
+                disabled: isApplying || pointsToRedeemInput <= 0,
+                className: "flex-1 rounded-lg bg-[#E65100] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#cf4800] transition-colors disabled:opacity-60 cursor-pointer",
+                children: isApplying ? "Applying Points..." : `Apply ${pointsToRedeemInput} Points to Cart`
+              }
+            ),
+            cart?.id && /* @__PURE__ */ jsx(
+              "button",
+              {
+                type: "button",
+                onClick: handleRemoveCheckoutPoints,
+                disabled: isRemoving,
+                className: "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer",
+                children: isRemoving ? "Removing..." : "Remove Applied Points"
               }
             )
           ] })
-        ] }),
-        /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2 pt-1", children: [100, 250, 500, 1e3].map((preset) => /* @__PURE__ */ jsxs(
-          "button",
-          {
-            type: "button",
-            onClick: () => setPointsToRedeemInput(preset),
-            className: "rounded-md border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-orange-50 hover:border-orange-300 hover:text-[#E65100] transition-colors cursor-pointer",
-            children: [
-              preset,
-              " Pts (",
-              formatCurrency(preset * conversionRate),
-              ")"
-            ]
-          },
-          preset
-        )) }),
-        /* @__PURE__ */ jsxs("div", { className: "rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800", children: [
-          /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between font-bold text-sm", children: [
-            /* @__PURE__ */ jsx("span", { children: "Estimated Savings:" }),
-            /* @__PURE__ */ jsxs("span", { className: "text-emerald-700", children: [
-              "-",
-              formatCurrency(pointsToRedeemInput * conversionRate)
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full", children: [
+        /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between border-b border-gray-100 pb-4", children: [
+          /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsx("div", { className: "rounded-lg bg-orange-100 p-2 text-[#E65100]", children: /* @__PURE__ */ jsx(AccountGiftIcon, { className: "h-6 w-6" }) }),
+            /* @__PURE__ */ jsxs("div", { children: [
+              /* @__PURE__ */ jsx("h3", { className: "text-base font-bold text-gray-900", children: "Apply Claimed Reward" }),
+              /* @__PURE__ */ jsx("p", { className: "text-xs text-gray-500", children: "Apply your claimed voucher codes directly to your active cart" })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs("p", { className: "mt-1 text-[11px] text-emerald-600", children: [
-            "Remaining balance after redemption:",
-            " ",
-            /* @__PURE__ */ jsxs("strong", { children: [
-              Math.max(0, displayPoints - pointsToRedeemInput).toLocaleString(),
-              " Points"
-            ] })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-2 sm:flex-row", children: [
           /* @__PURE__ */ jsx(
             "button",
             {
               type: "button",
-              onClick: handleApplyCheckoutPoints,
-              disabled: isApplying || pointsToRedeemInput <= 0,
-              className: "flex-1 rounded-lg bg-[#E65100] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#cf4800] transition-colors disabled:opacity-60 cursor-pointer",
-              children: isApplying ? "Applying Points..." : `Apply ${pointsToRedeemInput} Points to Cart`
+              onClick: () => setActiveTab("rewards"),
+              className: "text-xs font-semibold text-[#E65100] hover:underline cursor-pointer",
+              children: "Get More Vouchers \u2192"
             }
-          ),
-          cart?.id && /* @__PURE__ */ jsx(
+          )
+        ] }),
+        /* @__PURE__ */ jsx("div", { className: "mt-5", children: isClaimsLoading ? /* @__PURE__ */ jsx("p", { className: "py-6 text-center text-xs text-gray-500", children: "Loading claimed rewards..." }) : claims.length === 0 ? /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-dashed border-gray-200 bg-gray-50/70 p-6 text-center", children: [
+          /* @__PURE__ */ jsx("p", { className: "text-xs text-gray-500", children: "No claimed rewards available yet. Claim a reward from the catalog to apply it at checkout." }),
+          /* @__PURE__ */ jsx(
             "button",
             {
               type: "button",
-              onClick: handleRemoveCheckoutPoints,
-              disabled: isRemoving,
-              className: "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer",
-              children: isRemoving ? "Removing..." : "Remove Applied Points"
+              onClick: () => setActiveTab("rewards"),
+              className: "mt-3 inline-flex items-center rounded-lg bg-[#E65100] px-4 py-2 text-xs font-semibold text-white hover:bg-[#cf4800] transition-colors cursor-pointer",
+              children: "Browse Vouchers"
             }
           )
-        ] })
+        ] }) : /* @__PURE__ */ jsx("div", { className: "space-y-3", children: claims.map((claim) => {
+          const code = claim.voucher_code || claim.coupon_code || claim.code || claim.discount_code;
+          const appliedDiscount = (cart?.cart_discounts || []).find(
+            (d) => code && String(d?.code || "").toLowerCase() === String(code).toLowerCase()
+          );
+          const isApplied = Boolean(appliedDiscount);
+          const isApplyingThis = Boolean(code && applyingClaimCode === code);
+          const isRemovingThis = Boolean(code && removingClaimCode === code);
+          const isInactive = claim.status && !["active", "claimed", "available"].includes(String(claim.status).toLowerCase());
+          return /* @__PURE__ */ jsxs(
+            "div",
+            {
+              className: "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-gray-200 p-4",
+              children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("p", { className: "text-sm font-bold text-gray-900", children: claim.reward_name || claim.name || "Claimed Reward" }),
+                  /* @__PURE__ */ jsxs("p", { className: "mt-0.5 text-xs text-gray-500", children: [
+                    "Status: ",
+                    /* @__PURE__ */ jsx("span", { className: "font-semibold capitalize", children: claim.status || "active" }),
+                    claim.expires_at ? ` \u2022 Expires ${formatTransactionDate(claim.expires_at)}` : ""
+                  ] })
+                ] }),
+                code && /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2", children: [
+                  /* @__PURE__ */ jsx("span", { className: "rounded border border-gray-300 bg-gray-50 px-2.5 py-1.5 font-mono text-xs font-bold text-gray-900", children: code }),
+                  isApplied ? /* @__PURE__ */ jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => handleRemoveClaimedReward(code, appliedDiscount.id),
+                      disabled: isRemovingThis,
+                      className: "rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer",
+                      children: isRemovingThis ? "Removing..." : "Remove"
+                    }
+                  ) : /* @__PURE__ */ jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => handleApplyClaimedReward(code),
+                      disabled: isApplyingThis || Boolean(isInactive),
+                      className: "rounded-lg bg-[#E65100] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#cf4800] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer",
+                      children: isApplyingThis ? "Applying..." : "Apply to Cart"
+                    }
+                  )
+                ] })
+              ]
+            },
+            claim.id
+          );
+        }) }) })
       ] })
-    ] }) }),
+    ] }),
     /* @__PURE__ */ jsxs("div", { className: "mt-12 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-6 pb-2 text-[11px] text-gray-500 sm:flex-row", children: [
       /* @__PURE__ */ jsx("p", { children: "SBS Textiles \u2022 Pure Linens, Cottons & Fine Suiting Since 1994" }),
       /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-4", children: [

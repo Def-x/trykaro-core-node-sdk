@@ -40,7 +40,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
   className = "",
 }) => {
   const router = useStorefrontRouter(overrideRouter);
-  const { cart, auth, toast } = useCore();
+  const { cart, setCart, auth, toast, actions, config } = useCore();
   const { formatCurrency } = useCurrencyFormat();
 
   const {
@@ -88,6 +88,8 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
   const [linkCopied, setLinkCopied] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
   const [copiedClaimId, setCopiedClaimId] = useState<string | number | null>(null);
+  const [applyingClaimCode, setApplyingClaimCode] = useState<string | null>(null);
+  const [removingClaimCode, setRemovingClaimCode] = useState<string | null>(null);
 
   // Conversion rate (e.g. 100 pts = ₹10.00 or based on monetaryValue / availablePoints)
   const conversionRate = useMemo(() => {
@@ -135,6 +137,72 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
       return;
     }
     await removePoints({ cart_id: cart.id });
+  };
+
+  const handleApplyClaimedReward = async (code: string) => {
+    if (!cart?.id) {
+      toast?.error?.("Please add items to your cart first.");
+      return;
+    }
+    const token = auth?.token ?? (auth as any)?.access_token;
+    if (!token) {
+      toast?.error?.("Please sign in to apply a reward.");
+      return;
+    }
+    if (!actions?.applyDiscount) {
+      toast?.error?.("Discount action is not configured.");
+      return;
+    }
+    setApplyingClaimCode(code);
+    try {
+      const result = await actions.applyDiscount({
+        token,
+        code,
+        source: "web",
+        region_id: config?.regionId,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId,
+      });
+      if (result?.serverError) {
+        toast?.error?.(result.serverError);
+        return;
+      }
+      setCart?.(result?.cart ?? result);
+      toast?.success?.(`Reward ${code} applied to cart!`);
+    } catch (err: any) {
+      toast?.error?.(err?.data?.error || err?.message || "Failed to apply claimed reward");
+    } finally {
+      setApplyingClaimCode(null);
+    }
+  };
+
+  const handleRemoveClaimedReward = async (code: string, discountId: string | number) => {
+    const token = auth?.token ?? (auth as any)?.access_token;
+    const removeFn = actions?.removeDiscountById || actions?.removeDiscount;
+    if (!removeFn) {
+      toast?.error?.("Remove discount action is not configured.");
+      return;
+    }
+    setRemovingClaimCode(code);
+    try {
+      const result = await removeFn({
+        token,
+        discount_id: discountId,
+        region_id: config?.regionId,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId,
+      });
+      if (result?.serverError) {
+        toast?.error?.(result.serverError);
+        return;
+      }
+      setCart?.(result?.cart ?? result);
+      toast?.success?.(`Reward ${code} removed from cart.`);
+    } catch (err: any) {
+      toast?.error?.(err?.data?.error || err?.message || "Failed to remove claimed reward");
+    } finally {
+      setRemovingClaimCode(null);
+    }
   };
 
   const handleCopyClaimCode = async (claimId: string | number, code?: string) => {
@@ -1077,6 +1145,108 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+
+          {/* ── Apply Claimed Reward to Active Cart ── */}
+          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="rounded-lg bg-orange-100 p-2 text-[#E65100]">
+                  <AccountGiftIcon className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Apply Claimed Reward</h3>
+                  <p className="text-xs text-gray-500">
+                    Apply your claimed voucher codes directly to your active cart
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("rewards")}
+                className="text-xs font-semibold text-[#E65100] hover:underline cursor-pointer"
+              >
+                Get More Vouchers &rarr;
+              </button>
+            </div>
+
+            <div className="mt-5">
+              {isClaimsLoading ? (
+                <p className="py-6 text-center text-xs text-gray-500">Loading claimed rewards...</p>
+              ) : claims.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50/70 p-6 text-center">
+                  <p className="text-xs text-gray-500">
+                    No claimed rewards available yet. Claim a reward from the catalog to apply it at checkout.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("rewards")}
+                    className="mt-3 inline-flex items-center rounded-lg bg-[#E65100] px-4 py-2 text-xs font-semibold text-white hover:bg-[#cf4800] transition-colors cursor-pointer"
+                  >
+                    Browse Vouchers
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {claims.map((claim) => {
+                    const code = claim.voucher_code || claim.coupon_code || claim.code || claim.discount_code;
+                    const appliedDiscount = ((cart as any)?.cart_discounts || []).find(
+                      (d: any) => code && String(d?.code || "").toLowerCase() === String(code).toLowerCase(),
+                    );
+                    const isApplied = Boolean(appliedDiscount);
+                    const isApplyingThis = Boolean(code && applyingClaimCode === code);
+                    const isRemovingThis = Boolean(code && removingClaimCode === code);
+                    const isInactive =
+                      claim.status &&
+                      !["active", "claimed", "available"].includes(String(claim.status).toLowerCase());
+
+                    return (
+                      <div
+                        key={claim.id}
+                        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-gray-200 p-4"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-gray-900">
+                            {claim.reward_name || claim.name || "Claimed Reward"}
+                          </p>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            Status: <span className="font-semibold capitalize">{claim.status || "active"}</span>
+                            {claim.expires_at ? ` • Expires ${formatTransactionDate(claim.expires_at)}` : ""}
+                          </p>
+                        </div>
+
+                        {code && (
+                          <div className="flex items-center gap-2">
+                            <span className="rounded border border-gray-300 bg-gray-50 px-2.5 py-1.5 font-mono text-xs font-bold text-gray-900">
+                              {code}
+                            </span>
+                            {isApplied ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveClaimedReward(code, appliedDiscount.id)}
+                                disabled={isRemovingThis}
+                                className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer"
+                              >
+                                {isRemovingThis ? "Removing..." : "Remove"}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleApplyClaimedReward(code)}
+                                disabled={isApplyingThis || Boolean(isInactive)}
+                                className="rounded-lg bg-[#E65100] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#cf4800] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {isApplyingThis ? "Applying..." : "Apply to Cart"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

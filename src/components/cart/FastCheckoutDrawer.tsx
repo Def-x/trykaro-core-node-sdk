@@ -6,6 +6,13 @@ import { useRazorpay } from "react-razorpay";
 import { useCore } from "../../context/CoreProvider";
 import { usePaymentGateway } from "../../hooks/usePaymentGateway";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
+import { useLoyalty } from "../../hooks/useLoyalty";
+import {
+  canStackMoreDiscounts,
+  filterDiscountsAndClaims,
+  getClaimCode,
+  resolveEnteredCodeTarget,
+} from "../../utils/loyaltyCodeMatch";
 import { useStorefrontRouter } from "../../utils/navigation";
 import { validateCartTotal } from "../../actions/storefrontActions";
 import {
@@ -85,6 +92,13 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
   const token = auth?.token ?? auth?.access_token ?? null;
   const isSignedIn = Boolean((auth?.isSignedIn ?? false) && token);
 
+  const {
+    isLoyaltyEnabled,
+    claims,
+    isApplyingReferral,
+    applyReferral,
+  } = useLoyalty({ autoFetch: Boolean(token) });
+
   // Auth Step state (for unauthenticated users)
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -126,6 +140,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
   // Coupon & discount states
   const [couponCode, setCouponCode] = useState("");
   const [couponApplying, setCouponApplying] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [availableDiscounts, setAvailableDiscounts] = useState<any[]>([]);
   const [discountsLoading, setDiscountsLoading] = useState(false);
 
@@ -285,10 +300,52 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
 
   const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
 
-  // Coupon apply by code
+  const canStackMore = canStackMoreDiscounts(appliedDiscounts);
+  const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
+    couponCode,
+    availableDiscounts,
+    isLoyaltyEnabled ? claims : [],
+    appliedDiscounts,
+  );
+
+  // Coupon / Reward / Referral apply by code
   const applyCouponByCode = async (codeToApply: string) => {
-    if (!codeToApply.trim() || !cart?.id || !actions?.applyDiscount) {
-      toast?.error?.("Unable to apply discount");
+    const rawCode = codeToApply.trim();
+    if (!rawCode) {
+      const msg = "Please enter a code";
+      setCouponError(msg);
+      toast?.error?.(msg);
+      return;
+    }
+
+    setCouponError(null);
+    const target = resolveEnteredCodeTarget(
+      rawCode,
+      availableDiscounts,
+      isLoyaltyEnabled ? claims : [],
+      isLoyaltyEnabled,
+    );
+
+    if (target.type === "referral") {
+      try {
+        setCouponApplying(true);
+        const res = await applyReferral(target.code);
+        if (res?.success) {
+          setCouponCode("");
+          setCouponError(null);
+        } else {
+          setCouponError(res?.serverError || res?.message || "Failed to apply referral code");
+        }
+      } finally {
+        setCouponApplying(false);
+      }
+      return;
+    }
+
+    if (!cart?.id || !actions?.applyDiscount) {
+      const msg = "Unable to apply discount";
+      setCouponError(msg);
+      toast?.error?.(msg);
       return;
     }
 
@@ -297,7 +354,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
       const res = await actions.applyDiscount({
         token,
         cart_id: cart.id,
-        code: codeToApply.trim(),
+        code: target.code,
         source: "web",
         region_id: config?.regionId,
         apiBaseUrl: config?.apiBaseUrl,
@@ -305,16 +362,25 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
       });
 
       if (res?.serverError || res?.error) {
-        toast?.error?.(res.serverError || res.error || "Invalid coupon code");
+        const msg = res.serverError || res.error || res?.data?.error || "Invalid coupon code";
+        setCouponError(msg);
+        toast?.error?.(msg);
         return;
       }
 
-      toast?.success?.(`Coupon "${codeToApply.trim()}" applied! 🎉`);
+      toast?.success?.(
+        target.type === "claim"
+          ? `Reward "${target.code}" applied! 🎉`
+          : `Coupon "${target.code}" applied! 🎉`,
+      );
       setCouponCode("");
+      setCouponError(null);
       const updatedCart = res?.cart ?? res;
       setCart(updatedCart);
     } catch (err: any) {
-      toast?.error?.(err?.message || "Failed to apply coupon");
+      const msg = err?.data?.error || err?.message || "Failed to apply coupon";
+      setCouponError(msg);
+      toast?.error?.(msg);
     } finally {
       setCouponApplying(false);
     }
@@ -989,96 +1055,164 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
               )}
             </div>
 
-            {/* Active Applied Coupon Banner */}
-            {activeDiscount ? (
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800">
-                <div className="flex items-center gap-2">
-                  <span>✅</span>
-                  <div>
-                    <p className="font-bold tracking-wide text-xs">
-                      {activeDiscount.code || activeDiscount.display_action_value || "Coupon Applied"}
-                    </p>
-                    <p className="text-[11px] text-emerald-600 font-medium">
-                      {totalSavings > 0
-                        ? `You save ${formatCurrency(totalSavings)}`
-                        : "Discount applied to order"}
-                    </p>
+            {/* Active Applied Coupons */}
+            {appliedDiscounts.length > 0 && (
+              <div className="space-y-1.5 mb-2.5">
+                {appliedDiscounts.map((discount: any, idx: number) => (
+                  <div
+                    key={discount.id || discount.discount_id || discount.code || idx}
+                    className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-xs text-emerald-800"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span>✅</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-bold tracking-wide text-xs truncate">
+                            {discount.code || discount.display_action_value || "Coupon Applied"}
+                          </p>
+                          {discount.stackable && (
+                            <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
+                              Stackable
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-emerald-600 font-medium">
+                          {discount.display_action_value ||
+                            (totalSavings > 0
+                              ? `You save ${formatCurrency(totalSavings)}`
+                              : "Discount applied to order")}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCoupon(discount.id || discount.discount_id)}
+                      disabled={couponApplying}
+                      className="text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors shrink-0"
+                    >
+                      {couponApplying ? "..." : "Remove"}
+                    </button>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveCoupon(activeDiscount.id || activeDiscount.discount_id)}
-                  disabled={couponApplying}
-                  className="text-red-500 font-bold hover:text-red-700 text-xs px-2 py-1 rounded hover:bg-red-50 cursor-pointer transition-colors"
-                >
-                  {couponApplying ? "..." : "Remove"}
-                </button>
+                ))}
               </div>
-            ) : (
-              /* Coupon Input Form */
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  applyCouponByCode(couponCode);
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  placeholder="ENTER COUPON CODE"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400 bg-white"
-                />
-                <button
-                  type="submit"
-                  disabled={couponApplying || !couponCode.trim()}
-                  className="px-4 py-2 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 tracking-wider shadow-xs"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  {couponApplying ? "..." : "APPLY"}
-                </button>
-              </form>
             )}
 
-            {/* Available Coupons List (One-Tap Apply) */}
-            {!activeDiscount && availableDiscounts.length > 0 && (
-              <div className="mt-2.5 pt-2 border-t border-gray-200/60 space-y-1.5">
-                <p className="text-[11px] font-[var(--font-medium)] text-gray-500">
-                  Available offers:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {availableDiscounts.map((coupon: any) => {
-                    const code = coupon.code;
-                    const label = coupon.display_action_value || coupon.name || "Special Offer";
-                    return (
-                      <button
-                        key={coupon.code || coupon.id}
-                        type="button"
-                        onClick={() => {
-                          if (code) {
-                            setCouponCode(code);
-                            applyCouponByCode(code);
-                          } else if (coupon.id) {
-                            applyCouponById(coupon.id);
-                          }
-                        }}
-                        disabled={couponApplying}
-                        className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs"
-                        style={{
-                          color: primaryColor,
-                          borderColor: primaryColor,
-                        }}
-                      >
-                        <span>🏷️ {code ? `${code}` : label}</span>
-                        <span className="text-[10px] text-emerald-600 font-bold uppercase">
-                          • Apply
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            {canStackMore && (
+              <>
+                {/* Coupon Input Form */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyCouponByCode(couponCode);
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    placeholder={
+                      appliedDiscounts.length > 0
+                        ? "ADD ANOTHER STACKABLE CODE"
+                        : "ENTER COUPON, REWARD OR REFERRAL CODE"
+                    }
+                    value={couponCode}
+                    onChange={(e) => {
+                      setCouponCode(e.target.value.toUpperCase());
+                      if (couponError) setCouponError(null);
+                    }}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400 bg-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={couponApplying || isApplyingReferral || !couponCode.trim()}
+                    className="px-4 py-2 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 tracking-wider shadow-xs"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {couponApplying || isApplyingReferral ? "..." : "APPLY"}
+                  </button>
+                </form>
+
+                {couponError && (
+                  <p className="mt-1.5 text-xs font-medium text-red-600">{couponError}</p>
+                )}
+
+                {/* Available Coupons & Claimed Rewards List (Filtered & One-Tap Apply) */}
+                {(filteredDiscounts.length > 0 || (isLoyaltyEnabled && filteredClaims.length > 0)) && (
+                  <div className="mt-2.5 pt-2 border-t border-gray-200/60 space-y-2">
+                    {filteredDiscounts.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-[var(--font-medium)] text-gray-500">
+                          Available offers:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {filteredDiscounts.map((coupon: any) => {
+                            const code = coupon.code;
+                            const label = coupon.display_action_value || coupon.name || "Special Offer";
+                            return (
+                              <button
+                                key={coupon.code || coupon.id}
+                                type="button"
+                                onClick={() => {
+                                  if (code) {
+                                    setCouponCode(code);
+                                    applyCouponByCode(code);
+                                  } else if (coupon.id) {
+                                    applyCouponById(coupon.id);
+                                  }
+                                }}
+                                disabled={couponApplying}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 bg-white shadow-2xs"
+                                style={{
+                                  color: primaryColor,
+                                  borderColor: primaryColor,
+                                }}
+                              >
+                                <span>🏷️ {code ? `${code}` : label}</span>
+                                <span className="text-[10px] text-emerald-600 font-bold uppercase">
+                                  • Apply
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {isLoyaltyEnabled && filteredClaims.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-[var(--font-medium)] text-[#E65100]">
+                          Your claimed rewards:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {filteredClaims.map((claim: any) => {
+                            const code = getClaimCode(claim);
+                            const label = claim.reward_name || claim.name || "Reward";
+                            return (
+                              <button
+                                key={claim.id}
+                                type="button"
+                                onClick={() => {
+                                  setCouponCode(code);
+                                  applyCouponByCode(code);
+                                }}
+                                disabled={couponApplying}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-dashed border-[#E65100] text-[#E65100] bg-orange-50/60 transition-all hover:scale-102 active:scale-98 cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                              >
+                                <span>🎁 {code}</span>
+                                <span className="text-[10px] text-gray-600 font-medium truncate max-w-[110px]">
+                                  ({label})
+                                </span>
+                                <span className="text-[10px] text-emerald-600 font-bold uppercase">
+                                  • Apply
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
 

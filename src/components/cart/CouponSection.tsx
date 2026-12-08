@@ -4,6 +4,12 @@ import React, { useState, useEffect } from "react";
 import { useCore } from "../../context/CoreProvider";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
+import {
+  canStackMoreDiscounts,
+  filterDiscountsAndClaims,
+  getClaimCode,
+  resolveEnteredCodeTarget,
+} from "../../utils/loyaltyCodeMatch";
 
 export const CouponSection: React.FC = () => {
   const { cart, setCart, actions, auth, config, toast } = useCore();
@@ -14,10 +20,13 @@ export const CouponSection: React.FC = () => {
     isLoyaltyEnabled,
     availablePoints,
     monetaryValue,
+    claims,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
+    isApplyingReferral,
     applyPoints,
     removePoints,
+    applyReferral,
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState<number>(100);
@@ -79,24 +88,49 @@ export const CouponSection: React.FC = () => {
     (coupon) => coupon.code || coupon.id,
   );
 
-  const firstAppliedDiscount = appliedDiscounts?.[0];
-  const showInput = !firstAppliedDiscount || firstAppliedDiscount.stackable;
+  const showInput = canStackMoreDiscounts(appliedDiscounts);
+  const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
+    inputValue,
+    availableDiscountsWithCode,
+    isLoyaltyEnabled ? claims : [],
+    appliedDiscounts,
+  );
 
-  const handleApply = async () => {
-    if (!inputValue.trim()) return;
+  const handleApply = async (overrideCode?: string) => {
+    const rawCode = (overrideCode ?? inputValue).trim();
+    if (!rawCode) return;
     if (!token) {
-      setErrorMessage("Please sign in to apply a coupon");
+      setErrorMessage("Please sign in to apply a code");
       return;
     }
     setIsApplying(true);
     setErrorMessage(null);
     try {
+      const target = resolveEnteredCodeTarget(
+        rawCode,
+        availableDiscountsWithCode,
+        isLoyaltyEnabled ? claims : [],
+        isLoyaltyEnabled,
+      );
+
+      if (target.type === "referral") {
+        const res = await applyReferral(target.code);
+        if (!res?.success) {
+          setErrorMessage(res?.serverError || "Failed to apply referral code");
+          return;
+        }
+        setIsOpen(false);
+        setInputValue("");
+        setErrorMessage(null);
+        return;
+      }
+
       if (!actions?.applyDiscount) {
         throw new Error("applyDiscount action is not configured");
       }
       const result = await actions.applyDiscount({
         token,
-        code: inputValue.trim(),
+        code: target.code,
         source: "web",
         region_id: config?.regionId,
         apiBaseUrl: config?.apiBaseUrl,
@@ -318,7 +352,7 @@ export const CouponSection: React.FC = () => {
             className="w-full flex items-center justify-between border-t border-b border-[var(--borders)] px-1 py-3 cursor-pointer"
           >
             <span className="font-[var(--font-medium)] text-[14px] text-[var(--main)]">
-              🏷 Have a coupon code?
+              🏷 Have a coupon, reward, or referral code?
             </span>
             <span className="text-[var(--main)] text-[16px]">
               {isOpen ? "▴" : "▾"}
@@ -330,20 +364,20 @@ export const CouponSection: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  aria-label="Coupon code"
+                  aria-label="Coupon, reward, or referral code"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleApply()}
-                  placeholder="ENTER CODE"
+                  placeholder="ENTER COUPON / REWARD / REFERRAL CODE"
                   className="border border-[var(--borders)] rounded-lg px-3 py-2 text-[13px] text-[var(--main)] font-[var(--font-regular)] uppercase tracking-widest outline-none flex-1"
                 />
                 <button
-                  onClick={handleApply}
-                  disabled={isApplying || !inputValue.trim()}
+                  onClick={() => handleApply()}
+                  disabled={isApplying || isApplyingReferral || !inputValue.trim()}
                   className="text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0"
                   style={{ background: "var(--core-primary)" }}
                 >
-                  {isApplying ? "APPLYING..." : "APPLY"}
+                  {isApplying || isApplyingReferral ? "APPLYING..." : "APPLY"}
                 </button>
               </div>
 
@@ -353,13 +387,13 @@ export const CouponSection: React.FC = () => {
                 </p>
               )}
 
-              {!discountsLoading && availableDiscountsWithCode.length > 0 && (
+              {!discountsLoading && filteredDiscounts.length > 0 && (
                 <div className="flex flex-col gap-2 mt-1">
                   <p className="font-[var(--font-medium)] text-[12px] text-[var(--secondary)]">
                     Available coupons
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {availableDiscountsWithCode.map((coupon) => {
+                    {filteredDiscounts.map((coupon) => {
                       const endDate = formatEndDate(coupon.end_at);
                       const { eligible, reason } = getEligibility(coupon);
                       const conditionParts: string[] = [];
@@ -379,13 +413,14 @@ export const CouponSection: React.FC = () => {
                                 applyById(coupon);
                               } else {
                                 setInputValue(coupon.code);
+                                handleApply(coupon.code);
                               }
                             }}
                             disabled={!eligible || isApplying}
                             className={`border border-dashed text-[11px] font-[var(--font-bold)] px-3 py-1 rounded ${
                               !eligible || isApplying
                                 ? "opacity-40 cursor-not-allowed"
-                                : ""
+                                : "cursor-pointer"
                             }`}
                             style={{
                               color: "var(--core-primary)",
@@ -408,6 +443,33 @@ export const CouponSection: React.FC = () => {
                             </span>
                           )}
                         </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isLoyaltyEnabled && filteredClaims.length > 0 && (
+                <div className="flex flex-col gap-2 mt-1">
+                  <p className="font-[var(--font-medium)] text-[12px] text-[#E65100]">
+                    Your claimed rewards
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {filteredClaims.map((claim) => {
+                      const code = getClaimCode(claim);
+                      return (
+                        <button
+                          key={claim.id}
+                          type="button"
+                          onClick={() => {
+                            setInputValue(code);
+                            handleApply(code);
+                          }}
+                          disabled={isApplying}
+                          className="border border-dashed border-[#E65100] bg-orange-50 text-[#E65100] text-[11px] font-[var(--font-bold)] px-3 py-1 rounded cursor-pointer disabled:opacity-40"
+                        >
+                          🎁 {code} — {claim.reward_name || claim.name || "Reward"}
+                        </button>
                       );
                     })}
                   </div>
