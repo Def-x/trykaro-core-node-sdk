@@ -133,6 +133,7 @@ export interface UseLoyaltyReturn {
   totalEarned: number;
   totalRedeemed: number;
   totalExpired: number;
+  referralEnabled: boolean;
   referralCode: string;
   referralLink: string;
   tier: string;
@@ -600,8 +601,13 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
           },
         );
 
-        if (res?.serverError || res?.error || res?.success === false) {
-          const msg = res?.serverError || res?.error || res?.message || "Failed to apply referral code";
+        if (res?.serverError || res?.error || res?.data?.error || res?.success === false) {
+          const msg =
+            res?.serverError ||
+            res?.error ||
+            res?.data?.error ||
+            res?.message ||
+            "Failed to apply referral code";
           toast?.error?.(msg);
           return { ...res, success: false, serverError: msg };
         }
@@ -677,6 +683,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
   const totalEarned = customer?.total_earned ?? availablePoints;
   const totalRedeemed = customer?.total_redeemed ?? 0;
   const totalExpired = customer?.total_expired ?? 0;
+  const referralEnabled = Boolean(customer?.referral_enabled);
   const referralCode = customer?.referral_code ?? "";
   const referralLink = customer?.referral_link ?? "";
 
@@ -701,6 +708,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     totalEarned,
     totalRedeemed,
     totalExpired,
+    referralEnabled,
     referralCode,
     referralLink,
     tier,

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useCore } from "../../context/CoreProvider";
+import { applyPendingReferralOnSignup } from "../../utils/loyaltyCodeMatch";
 
 const normalizeMode = (value?: string) => {
   if (value === "sign-up" || value === "signup") return "signup";
@@ -166,6 +167,15 @@ export const CustomOTPAuth: React.FC<CustomOTPAuthProps> = ({
         access_token: response?.access_token ?? token,
         user: response?.user ?? auth?.user ?? null,
       });
+
+      if (isSignup) {
+        await applyPendingReferralOnSignup({
+          token,
+          applyReferralFn: actions?.applyLoyaltyReferral,
+          config,
+          toast,
+        });
+      }
 
       toast?.success(
         isSignup ? "Account created successfully" : "Logged in successfully",

@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import Cookies from "js-cookie";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { loginUser } from "../actions/storefrontActions";
+import { applyLoyaltyReferralAction } from "../actions/loyaltyActions";
+import { applyPendingReferralOnSignup } from "../utils/loyaltyCodeMatch";
 import type { AuthState } from "../types/auth";
 
 /**
@@ -115,7 +117,7 @@ export function useClerkStoreAuth(options: UseClerkStoreAuthOptions = {}): AuthS
       const loginFn = options.loginAction || loginUser;
 
       loginFn(payload)
-        .then((res: any) => {
+        .then(async (res: any) => {
           const newToken = res?.token || res?.access_token;
           if (newToken) {
             setToken(newToken);
@@ -135,6 +137,34 @@ export function useClerkStoreAuth(options: UseClerkStoreAuthOptions = {}): AuthS
               sameSite: isHttps ? "None" : "Lax",
               path: "/",
             });
+
+            const isKnownExistingUser =
+              res?.is_new_user === false ||
+              Boolean(
+                user?.createdAt &&
+                  Date.now() - new Date(user.createdAt).getTime() > 5 * 60 * 1000,
+              );
+            const isClerkSignupFlow =
+              typeof window !== "undefined" &&
+              (sessionStorage.getItem("is_clerk_signup") === "1" ||
+                Boolean(
+                  user?.createdAt &&
+                    Date.now() - new Date(user.createdAt).getTime() <= 5 * 60 * 1000,
+                ));
+
+            if (!isKnownExistingUser && isClerkSignupFlow) {
+              await applyPendingReferralOnSignup({
+                token: newToken,
+                applyReferralFn: applyLoyaltyReferralAction,
+                silentError: true,
+              });
+            }
+
+            if (typeof window !== "undefined") {
+              sessionStorage.removeItem("is_clerk_signup");
+              sessionStorage.removeItem("pending_referral_code");
+              localStorage.removeItem("pending_referral_code");
+            }
 
             options.onLoginSuccess?.(res);
           }
@@ -180,6 +210,9 @@ export function useClerkStoreAuth(options: UseClerkStoreAuthOptions = {}): AuthS
 
   const openSignUp = useCallback(
     (opts?: any) => {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("is_clerk_signup", "1");
+      }
       clerk.openSignUp?.(opts);
     },
     [clerk]

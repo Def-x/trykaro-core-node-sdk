@@ -545,6 +545,7 @@ interface UseLoyaltyReturn {
     totalEarned: number;
     totalRedeemed: number;
     totalExpired: number;
+    referralEnabled: boolean;
     referralCode: string;
     referralLink: string;
     tier: string;

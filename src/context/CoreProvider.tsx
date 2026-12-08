@@ -186,6 +186,23 @@ export const CoreProvider: React.FC<CoreProviderProps> = ({
   const primaryColor = resolvedConfig?.primaryColor ?? "#00214c";
   const secondaryColor = resolvedConfig?.secondaryColor ?? "#c8a95a";
 
+  // Capture ?ref= referral code and signup intent from URL on mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const refCode = params.get("ref")?.trim();
+    if (refCode) {
+      sessionStorage.setItem("pending_referral_code", refCode);
+      localStorage.setItem("pending_referral_code", refCode);
+    }
+    if (
+      window.location.pathname === "/signup" ||
+      params.get("signup") === "1"
+    ) {
+      sessionStorage.setItem("is_clerk_signup", "1");
+    }
+  }, []);
+
   // Sync SDK global action config whenever CoreProvider config updates
   useEffect(() => {
     if (config?.apiBaseUrl || config?.storeId || adapter) {

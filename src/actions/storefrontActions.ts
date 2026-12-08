@@ -376,18 +376,19 @@ export const deleteAddressAction = async (addressId: string | number, options: R
 
 export const loginUser = async (data: Record<string, unknown> = {}, options: RequestOptions = {}): Promise<any> => {
   const isClerk = Boolean(data?.clerk_id);
+  const orgId = (data?.organization_id as string) ?? getOrganizationId(options);
   const payload = isClerk
     ? {
         clerk_id: data.clerk_id,
         first_name: data.first_name ?? data.firstName,
         last_name: data.last_name ?? data.lastName,
         email: data.email,
-        organization_id: getOrganizationId(options),
+        organization_id: orgId,
       }
     : {
         phone: data?.phone ?? data,
         country_code: data?.country_code ?? data?.countryCode ?? "+91",
-        organization_id: getOrganizationId(options),
+        organization_id: orgId,
       };
 
   return requestJson(
@@ -410,6 +411,13 @@ export const signUpUser = async (data: Record<string, unknown> | FormData = {}, 
     formData.append("user[last_name]", (data?.lastName as string) ?? "");
     formData.append("user[phone]", (data?.phone as string) ?? "");
     formData.append("user[country_code]", (data?.countryCode as string) ?? "+91");
+  }
+
+  const orgId =
+    (!(data instanceof FormData) ? (data?.organization_id as string) : undefined) ??
+    getOrganizationId(options);
+  if (orgId && !formData.has("organization_id")) {
+    formData.append("organization_id", String(orgId));
   }
 
   return requestJson(

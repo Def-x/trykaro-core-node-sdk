@@ -117,3 +117,54 @@ export const resolveEnteredCodeTarget = (
 
   return { type: "discount", code };
 };
+
+export const applyPendingReferralOnSignup = async ({
+  token,
+  applyReferralFn,
+  config,
+  toast,
+  silentError = false,
+}: {
+  token: string;
+  applyReferralFn?: (payload: { referral_code: string }, options?: any) => Promise<any>;
+  config?: any;
+  toast?: any;
+  silentError?: boolean;
+}) => {
+  if (typeof window === "undefined" || !token || !applyReferralFn) return;
+  const refCode =
+    new URLSearchParams(window.location.search).get("ref")?.trim() ||
+    sessionStorage.getItem("pending_referral_code")?.trim() ||
+    localStorage.getItem("pending_referral_code")?.trim();
+  if (!refCode) return;
+
+  try {
+    const refRes = await applyReferralFn(
+      { referral_code: refCode },
+      {
+        token,
+        config,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId,
+      },
+    );
+    sessionStorage.removeItem("pending_referral_code");
+    localStorage.removeItem("pending_referral_code");
+    if (refRes?.serverError || refRes?.error || refRes?.success === false) {
+      if (!silentError) {
+        toast?.error?.(
+          refRes?.serverError ||
+            refRes?.error ||
+            refRes?.message ||
+            "Failed to apply referral code",
+        );
+      }
+    } else {
+      toast?.success?.(refRes?.message || "Referral code applied!");
+    }
+  } catch (err: any) {
+    if (!silentError) {
+      toast?.error?.(err?.message || "Failed to apply referral code");
+    }
+  }
+};

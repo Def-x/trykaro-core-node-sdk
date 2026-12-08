@@ -1,7 +1,7 @@
-import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-4GL54YK2.js';
-export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-4GL54YK2.js';
-import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-5VLDZ6W5.js';
-export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-5VLDZ6W5.js';
+import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-CU3ALFLE.js';
+export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-CU3ALFLE.js';
+import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-KUPM7C2N.js';
+export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-KUPM7C2N.js';
 import { getPaymentGateway } from './chunk-UG7KTLQ5.js';
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo, trackPurchase, trackPaymentFailed, trackAddToCart, trackCustomEvent, buildItem } from './chunk-O76ELHLQ.js';
 export { buildItem, buildMeta, clearEcommerce, initGtmConfig, pushToDataLayer, trackAddPaymentInfo, trackAddShippingInfo, trackAddToCart, trackApplyCoupon, trackBeginCheckout, trackCustomEvent, trackPageView, trackPaymentFailed, trackPurchase, trackSearch, trackViewItem } from './chunk-O76ELHLQ.js';
@@ -10,10 +10,10 @@ export { initMetaPixelConfig, trackMetaAddPaymentInfo, trackMetaAddToCart, track
 import { initDeveloperPostHog, setDeveloperSuperProperties, identifyDeveloperUser, captureDeveloperException, devLogger, getDeveloperPostHog } from './chunk-W6GQUMET.js';
 export { POSTHOG_INSTANCES, captureDeveloperException, devLogger, getDeveloperPostHog, getMerchantPostHog, getPostHogInstance, identifyDeveloperUser, initDeveloperPostHog, initMerchantPostHog, initPostHog, logDeveloper, resetDeveloperPostHog, sanitizePostHogToken, setDeveloperSuperProperties } from './chunk-W6GQUMET.js';
 import { __publicField } from './chunk-V6TY7KAL.js';
-import React6, { createContext, useEffect, useState, useCallback, useMemo, useContext, useRef, Component } from 'react';
+import React7, { createContext, useEffect, useState, useCallback, useMemo, useContext, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
-import { useRazorpay } from 'react-razorpay';
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
+import { useRazorpay } from 'react-razorpay';
 import Cookies from 'js-cookie';
 import { useUser, useClerk } from '@clerk/nextjs';
 import { flatten, map, compact, filter, uniqBy } from 'lodash';
@@ -906,8 +906,8 @@ var useLoyalty = (options = {}) => {
             orgId: config?.storeId
           }
         );
-        if (res?.serverError || res?.error || res?.success === false) {
-          const msg = res?.serverError || res?.error || res?.message || "Failed to apply referral code";
+        if (res?.serverError || res?.error || res?.data?.error || res?.success === false) {
+          const msg = res?.serverError || res?.error || res?.data?.error || res?.message || "Failed to apply referral code";
           toast?.error?.(msg);
           return { ...res, success: false, serverError: msg };
         }
@@ -975,6 +975,7 @@ var useLoyalty = (options = {}) => {
   const totalEarned = customer?.total_earned ?? availablePoints;
   const totalRedeemed = customer?.total_redeemed ?? 0;
   const totalExpired = customer?.total_expired ?? 0;
+  const referralEnabled = Boolean(customer?.referral_enabled);
   const referralCode = customer?.referral_code ?? "";
   const referralLink = customer?.referral_link ?? "";
   const tier = customer?.tier || (totalEarned >= 5e3 ? "PLATINUM MEMBER" : totalEarned >= 2e3 ? "GOLD MEMBER" : "SILVER MEMBER");
@@ -991,6 +992,7 @@ var useLoyalty = (options = {}) => {
     totalEarned,
     totalRedeemed,
     totalExpired,
+    referralEnabled,
     referralCode,
     referralLink,
     tier,
@@ -1020,6 +1022,72 @@ var useLoyalty = (options = {}) => {
     copyReferralLink,
     shareWhatsApp
   };
+};
+var ReferralCodeBox = ({
+  onApply,
+  isApplying = false
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    setError(null);
+    setSuccessMsg(null);
+    const res = await onApply(trimmed);
+    if (res?.success) {
+      setCode("");
+      setSuccessMsg(res.message || "Referral code applied!");
+    } else {
+      setError(res?.serverError || res?.message || "Failed to apply referral code");
+    }
+  };
+  return /* @__PURE__ */ jsxs("div", { className: "mt-2 pt-2 border-t border-gray-200/70", children: [
+    /* @__PURE__ */ jsxs(
+      "button",
+      {
+        type: "button",
+        onClick: () => setIsOpen((prev) => !prev),
+        className: "w-full flex items-center justify-between text-[11px] font-semibold text-gray-700 hover:text-[#E65100] cursor-pointer py-0.5",
+        children: [
+          /* @__PURE__ */ jsx("span", { children: "\u{1F381} Have a friend's referral code?" }),
+          /* @__PURE__ */ jsx("span", { children: isOpen ? "\u25B4" : "\u25BE" })
+        ]
+      }
+    ),
+    isOpen && /* @__PURE__ */ jsxs("form", { onSubmit: handleSubmit, className: "mt-2 space-y-1.5", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
+        /* @__PURE__ */ jsx(
+          "input",
+          {
+            type: "text",
+            value: code,
+            onChange: (e) => {
+              setCode(e.target.value.toUpperCase());
+              if (error) setError(null);
+              if (successMsg) setSuccessMsg(null);
+            },
+            placeholder: "ENTER REFERRAL CODE (E.G. REF-XXXXXX)",
+            className: "flex-1 px-3 py-1.5 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#E65100] bg-white"
+          }
+        ),
+        /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "submit",
+            disabled: isApplying || !code.trim(),
+            className: "px-3.5 py-1.5 rounded-lg bg-[#E65100] text-white text-xs font-bold hover:bg-[#cf4800] disabled:opacity-50 cursor-pointer shrink-0",
+            children: isApplying ? "..." : "APPLY"
+          }
+        )
+      ] }),
+      error && /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-red-600", children: error }),
+      successMsg && /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-emerald-700", children: successMsg })
+    ] })
+  ] });
 };
 
 // src/utils/loyaltyCodeMatch.ts
@@ -1097,6 +1165,43 @@ var resolveEnteredCodeTarget = (rawCode, discounts = [], claims = [], isLoyaltyE
     return { type: "referral", code };
   }
   return { type: "discount", code };
+};
+var applyPendingReferralOnSignup = async ({
+  token,
+  applyReferralFn,
+  config,
+  toast,
+  silentError = false
+}) => {
+  if (typeof window === "undefined" || !token || !applyReferralFn) return;
+  const refCode = new URLSearchParams(window.location.search).get("ref")?.trim() || sessionStorage.getItem("pending_referral_code")?.trim() || localStorage.getItem("pending_referral_code")?.trim();
+  if (!refCode) return;
+  try {
+    const refRes = await applyReferralFn(
+      { referral_code: refCode },
+      {
+        token,
+        config,
+        apiBaseUrl: config?.apiBaseUrl,
+        orgId: config?.storeId
+      }
+    );
+    sessionStorage.removeItem("pending_referral_code");
+    localStorage.removeItem("pending_referral_code");
+    if (refRes?.serverError || refRes?.error || refRes?.success === false) {
+      if (!silentError) {
+        toast?.error?.(
+          refRes?.serverError || refRes?.error || refRes?.message || "Failed to apply referral code"
+        );
+      }
+    } else {
+      toast?.success?.(refRes?.message || "Referral code applied!");
+    }
+  } catch (err) {
+    if (!silentError) {
+      toast?.error?.(err?.message || "Failed to apply referral code");
+    }
+  }
 };
 
 // src/hooks/usePaymentGateway.ts
@@ -1238,6 +1343,7 @@ var FastCheckoutDrawer = ({
   const {
     isLoyaltyEnabled,
     claims,
+    referralEnabled,
     isApplyingReferral,
     applyReferral
   } = useLoyalty({ autoFetch: Boolean(token) });
@@ -2172,7 +2278,14 @@ var FastCheckoutDrawer = ({
                       }) })
                     ] })
                   ] })
-                ] })
+                ] }),
+                isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
+                  ReferralCodeBox,
+                  {
+                    onApply: applyReferral,
+                    isApplying: isApplyingReferral
+                  }
+                )
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-xl border border-gray-200/80 p-4 shadow-xs", children: [
                 /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between mb-3", children: [
@@ -2811,6 +2924,7 @@ var CartDrawer = ({
     availablePoints,
     monetaryValue,
     claims,
+    referralEnabled,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -3368,7 +3482,14 @@ var CartDrawer = ({
                     }) })
                   ] })
                 ] })
-              ] })
+              ] }),
+              isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
+                ReferralCodeBox,
+                {
+                  onApply: applyReferral,
+                  isApplying: isApplyingReferral
+                }
+              )
             ] }),
             isLoyaltyEnabled && items.length > 0 && token && availablePoints > 0 && /* @__PURE__ */ jsxs("div", { className: "my-2.5 p-3 bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-white border border-amber-200/80 rounded-xl shadow-xs", children: [
               /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
@@ -3685,6 +3806,18 @@ var CoreProvider = ({
   const primaryColor = resolvedConfig?.primaryColor ?? "#00214c";
   const secondaryColor = resolvedConfig?.secondaryColor ?? "#c8a95a";
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const refCode = params.get("ref")?.trim();
+    if (refCode) {
+      sessionStorage.setItem("pending_referral_code", refCode);
+      localStorage.setItem("pending_referral_code", refCode);
+    }
+    if (window.location.pathname === "/signup" || params.get("signup") === "1") {
+      sessionStorage.setItem("is_clerk_signup", "1");
+    }
+  }, []);
+  useEffect(() => {
     if (config?.apiBaseUrl || config?.storeId || adapter) {
       configureStorefront({
         apiBaseUrl: config?.apiBaseUrl,
@@ -3992,7 +4125,7 @@ function useClerkStoreAuth(options = {}) {
         email: user.primaryEmailAddress?.emailAddress || user.emailAddresses?.[0]?.emailAddress || ""
       };
       const loginFn = options.loginAction || loginUser;
-      loginFn(payload).then((res) => {
+      loginFn(payload).then(async (res) => {
         const newToken = res?.token || res?.access_token;
         if (newToken) {
           setToken(newToken);
@@ -4008,6 +4141,24 @@ function useClerkStoreAuth(options = {}) {
             sameSite: isHttps ? "None" : "Lax",
             path: "/"
           });
+          const isKnownExistingUser = res?.is_new_user === false || Boolean(
+            user?.createdAt && Date.now() - new Date(user.createdAt).getTime() > 5 * 60 * 1e3
+          );
+          const isClerkSignupFlow = typeof window !== "undefined" && (sessionStorage.getItem("is_clerk_signup") === "1" || Boolean(
+            user?.createdAt && Date.now() - new Date(user.createdAt).getTime() <= 5 * 60 * 1e3
+          ));
+          if (!isKnownExistingUser && isClerkSignupFlow) {
+            await applyPendingReferralOnSignup({
+              token: newToken,
+              applyReferralFn: applyLoyaltyReferralAction,
+              silentError: true
+            });
+          }
+          if (typeof window !== "undefined") {
+            sessionStorage.removeItem("is_clerk_signup");
+            sessionStorage.removeItem("pending_referral_code");
+            localStorage.removeItem("pending_referral_code");
+          }
           options.onLoginSuccess?.(res);
         }
       }).catch((err) => {
@@ -4045,6 +4196,9 @@ function useClerkStoreAuth(options = {}) {
   );
   const openSignUp = useCallback(
     (opts) => {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("is_clerk_signup", "1");
+      }
       clerk.openSignUp?.(opts);
     },
     [clerk]
@@ -4280,11 +4434,17 @@ function useOtpStoreAuth(options = {}) {
           access_token: newToken,
           user: res?.user ?? null
         });
+        if (authMode === "signup") {
+          await applyPendingReferralOnSignup({
+            token: newToken,
+            applyReferralFn: applyLoyaltyReferralAction
+          });
+        }
         options.onLoginSuccess?.(res);
       }
       return res;
     },
-    [options.countryCode, options.onLoginSuccess, setAuth]
+    [authMode, options.countryCode, options.onLoginSuccess, setAuth]
   );
   return useMemo(
     () => ({
@@ -4754,6 +4914,14 @@ var CustomOTPAuth = ({
         access_token: response?.access_token ?? token,
         user: response?.user ?? auth?.user ?? null
       });
+      if (isSignup) {
+        await applyPendingReferralOnSignup({
+          token,
+          applyReferralFn: actions?.applyLoyaltyReferral,
+          config,
+          toast
+        });
+      }
       toast?.success(
         isSignup ? "Account created successfully" : "Logged in successfully"
       );
@@ -5296,10 +5464,10 @@ var CartPage = ({
     },
     items: {}
   };
-  const [isWide, setIsWide] = React6.useState(
+  const [isWide, setIsWide] = React7.useState(
     typeof window !== "undefined" ? window.innerWidth >= 768 : true
   );
-  React6.useEffect(() => {
+  React7.useEffect(() => {
     const handleResize = () => setIsWide(window.innerWidth >= 768);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -5327,7 +5495,7 @@ var CartPage = ({
     header ?? /* @__PURE__ */ jsx("h1", { style: s.heading, children: "Your Cart" }),
     /* @__PURE__ */ jsxs("div", { style: isWide ? s.layoutDesktop : s.layout, children: [
       /* @__PURE__ */ jsx("div", { style: s.items, children: lineItems.map(
-        (item) => renderItem ? /* @__PURE__ */ jsx(React6.Fragment, { children: renderItem(item) }, item.id) : /* @__PURE__ */ jsx(CartItem, { item }, item.id)
+        (item) => renderItem ? /* @__PURE__ */ jsx(React7.Fragment, { children: renderItem(item) }, item.id) : /* @__PURE__ */ jsx(CartItem, { item }, item.id)
       ) }),
       renderSummary ? renderSummary() : /* @__PURE__ */ jsx(
         CartSummary,
@@ -7285,6 +7453,7 @@ var CouponSection = () => {
     availablePoints,
     monetaryValue,
     claims,
+    referralEnabled,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -7665,7 +7834,14 @@ var CouponSection = () => {
               claim.id
             );
           }) })
-        ] })
+        ] }),
+        isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
+          ReferralCodeBox,
+          {
+            onApply: applyReferral,
+            isApplying: isApplyingReferral
+          }
+        )
       ] })
     ] }),
     isLoyaltyEnabled && availablePoints > 0 && /* @__PURE__ */ jsxs("div", { className: "mt-2", children: [
@@ -9800,11 +9976,9 @@ var AccountRewardsPage = ({
     isRemoving,
     isClaiming,
     claimingRewardId,
-    isApplyingReferral,
     applyPoints,
     removePoints,
     claimReward,
-    applyReferral,
     copyReferralCode,
     copyReferralLink,
     shareWhatsApp
@@ -9815,7 +9989,6 @@ var AccountRewardsPage = ({
   const [historyFilter, setHistoryFilter] = useState("all");
   const [codeCopied, setCodeCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [referralCodeInput, setReferralCodeInput] = useState("");
   const [copiedClaimId, setCopiedClaimId] = useState(null);
   const [applyingClaimCode, setApplyingClaimCode] = useState(null);
   const [removingClaimCode, setRemovingClaimCode] = useState(null);
@@ -9935,13 +10108,6 @@ var AccountRewardsPage = ({
       }
     } catch {
       toast?.error?.("Failed to copy voucher code");
-    }
-  };
-  const handleApplyReferralSubmit = async (e) => {
-    e.preventDefault();
-    const res = await applyReferral(referralCodeInput);
-    if (res?.success) {
-      setReferralCodeInput("");
     }
   };
   const formatTransactionDate = (dateStr) => {
@@ -10790,15 +10956,9 @@ var AccountRewardsPage = ({
       {
         isOpen: isReferralModalOpen,
         onClose: () => setIsReferralModalOpen(false),
-        title: "Refer Friends & Earn 500 SBS Points",
+        title: "Refer Friends & Earn Rewards",
         children: /* @__PURE__ */ jsxs("div", { className: "space-y-4 py-2", children: [
-          /* @__PURE__ */ jsxs("p", { className: "text-xs text-gray-600 leading-relaxed", children: [
-            "Give your friends ",
-            /* @__PURE__ */ jsx("strong", { children: "\u20B9200 off" }),
-            " on their first fabric purchase of \u20B91,000+. When they complete their order, you automatically get ",
-            /* @__PURE__ */ jsx("strong", { children: "500 SBS Points" }),
-            " added to your account!"
-          ] }),
+          /* @__PURE__ */ jsx("p", { className: "text-xs text-gray-600 leading-relaxed", children: customer?.referral_message || "Share your referral code or link with friends to earn bonus rewards when they complete their order." }),
           /* @__PURE__ */ jsxs("div", { children: [
             /* @__PURE__ */ jsx("label", { className: "text-[11px] font-bold uppercase tracking-wider text-gray-500", children: "Your Referral Code" }),
             /* @__PURE__ */ jsxs("div", { className: "mt-1 flex items-center justify-between rounded-lg border border-gray-300 bg-gray-50 p-2.5", children: [
@@ -10849,31 +11009,7 @@ var AccountRewardsPage = ({
               className: "w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#20ba59] transition-colors cursor-pointer",
               children: "Share on WhatsApp"
             }
-          ),
-          /* @__PURE__ */ jsxs("form", { onSubmit: handleApplyReferralSubmit, className: "border-t border-gray-200 pt-4 space-y-2", children: [
-            /* @__PURE__ */ jsx("label", { className: "text-[11px] font-bold uppercase tracking-wider text-gray-500 block", children: "Have a Friend's Referral Code?" }),
-            /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
-              /* @__PURE__ */ jsx(
-                "input",
-                {
-                  type: "text",
-                  value: referralCodeInput,
-                  onChange: (e) => setReferralCodeInput(e.target.value),
-                  placeholder: "Enter referral code (e.g. REF-6CA155-535D)",
-                  className: "flex-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-900 outline-none focus:border-[#E65100]"
-                }
-              ),
-              /* @__PURE__ */ jsx(
-                "button",
-                {
-                  type: "submit",
-                  disabled: isApplyingReferral || !referralCodeInput.trim(),
-                  className: "rounded-lg bg-[#E65100] px-4 py-2 text-xs font-bold text-white hover:bg-[#cf4800] disabled:opacity-50 cursor-pointer",
-                  children: isApplyingReferral ? "Applying..." : "Apply"
-                }
-              )
-            ] })
-          ] })
+          )
         ] })
       }
     )

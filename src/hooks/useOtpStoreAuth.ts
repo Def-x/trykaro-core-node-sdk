@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Cookies from "js-cookie";
 import { loginUser, signUpUser, verifyOtp, getUserAction } from "../actions/storefrontActions";
+import { applyLoyaltyReferralAction } from "../actions/loyaltyActions";
+import { applyPendingReferralOnSignup } from "../utils/loyaltyCodeMatch";
 import type { AuthState } from "../types/auth";
 
 /**
@@ -214,11 +216,17 @@ export function useOtpStoreAuth(options: UseOtpStoreAuthOptions = {}) {
           access_token: newToken,
           user: res?.user ?? null,
         });
+        if (authMode === "signup") {
+          await applyPendingReferralOnSignup({
+            token: newToken,
+            applyReferralFn: applyLoyaltyReferralAction,
+          });
+        }
         options.onLoginSuccess?.(res);
       }
       return res;
     },
-    [options.countryCode, options.onLoginSuccess, setAuth]
+    [authMode, options.countryCode, options.onLoginSuccess, setAuth]
   );
 
   return useMemo<AuthState & {

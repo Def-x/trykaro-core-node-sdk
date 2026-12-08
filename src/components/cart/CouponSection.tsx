@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useCore } from "../../context/CoreProvider";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
+import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -21,6 +22,7 @@ export const CouponSection: React.FC = () => {
     availablePoints,
     monetaryValue,
     claims,
+    referralEnabled,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -474,6 +476,12 @@ export const CouponSection: React.FC = () => {
                     })}
                   </div>
                 </div>
+              )}
+              {isLoyaltyEnabled && referralEnabled && token && (
+                <ReferralCodeBox
+                  onApply={applyReferral}
+                  isApplying={isApplyingReferral}
+                />
               )}
             </div>
           )}

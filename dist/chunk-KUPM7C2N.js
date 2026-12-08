@@ -366,16 +366,17 @@ var deleteAddressAction = async (addressId, options = {}) => {
 };
 var loginUser = async (data = {}, options = {}) => {
   const isClerk = Boolean(data?.clerk_id);
+  const orgId = data?.organization_id ?? getOrganizationId(options);
   const payload = isClerk ? {
     clerk_id: data.clerk_id,
     first_name: data.first_name ?? data.firstName,
     last_name: data.last_name ?? data.lastName,
     email: data.email,
-    organization_id: getOrganizationId(options)
+    organization_id: orgId
   } : {
     phone: data?.phone ?? data,
     country_code: data?.country_code ?? data?.countryCode ?? "+91",
-    organization_id: getOrganizationId(options)
+    organization_id: orgId
   };
   return requestJson(
     `${getApiBaseUrl(options)}/api/login`,
@@ -395,6 +396,10 @@ var signUpUser = async (data = {}, options = {}) => {
     formData.append("user[last_name]", data?.lastName ?? "");
     formData.append("user[phone]", data?.phone ?? "");
     formData.append("user[country_code]", data?.countryCode ?? "+91");
+  }
+  const orgId = (!(data instanceof FormData) ? data?.organization_id : void 0) ?? getOrganizationId(options);
+  if (orgId && !formData.has("organization_id")) {
+    formData.append("organization_id", String(orgId));
   }
   return requestJson(
     `${getApiBaseUrl(options)}/api/users`,
@@ -924,5 +929,5 @@ var getRegionsAction = async (options = {}) => {
 };
 
 export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp, wrapJsonResponse };
-//# sourceMappingURL=chunk-5VLDZ6W5.js.map
-//# sourceMappingURL=chunk-5VLDZ6W5.js.map
+//# sourceMappingURL=chunk-KUPM7C2N.js.map
+//# sourceMappingURL=chunk-KUPM7C2N.js.map

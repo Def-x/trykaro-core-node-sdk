@@ -6,6 +6,7 @@ import { useCore } from "../../context/CoreProvider";
 import { useAddToCart } from "../../hooks/useAddToCart";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
+import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -89,6 +90,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     availablePoints,
     monetaryValue,
     claims,
+    referralEnabled,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -767,6 +769,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </div>
                   )}
                 </>
+              )}
+
+              {isLoyaltyEnabled && referralEnabled && token && (
+                <ReferralCodeBox
+                  onApply={applyReferral}
+                  isApplying={isApplyingReferral}
+                />
               )}
             </div>
           )}

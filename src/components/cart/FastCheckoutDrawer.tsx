@@ -7,6 +7,7 @@ import { useCore } from "../../context/CoreProvider";
 import { usePaymentGateway } from "../../hooks/usePaymentGateway";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
+import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -95,6 +96,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
   const {
     isLoyaltyEnabled,
     claims,
+    referralEnabled,
     isApplyingReferral,
     applyReferral,
   } = useLoyalty({ autoFetch: Boolean(token) });
@@ -1213,6 +1215,13 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
                   </div>
                 )}
               </>
+            )}
+
+            {isLoyaltyEnabled && referralEnabled && token && (
+              <ReferralCodeBox
+                onApply={applyReferral}
+                isApplying={isApplyingReferral}
+              />
             )}
           </div>
 

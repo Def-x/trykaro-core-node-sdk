@@ -70,11 +70,9 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
     isRemoving,
     isClaiming,
     claimingRewardId,
-    isApplyingReferral,
     applyPoints,
     removePoints,
     claimReward,
-    applyReferral,
     copyReferralCode,
     copyReferralLink,
     shareWhatsApp,
@@ -86,7 +84,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
   const [historyFilter, setHistoryFilter] = useState<"all" | "earned" | "redeemed" | "expired">("all");
   const [codeCopied, setCodeCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [referralCodeInput, setReferralCodeInput] = useState("");
   const [copiedClaimId, setCopiedClaimId] = useState<string | number | null>(null);
   const [applyingClaimCode, setApplyingClaimCode] = useState<string | null>(null);
   const [removingClaimCode, setRemovingClaimCode] = useState<string | null>(null);
@@ -216,14 +213,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
       }
     } catch {
       toast?.error?.("Failed to copy voucher code");
-    }
-  };
-
-  const handleApplyReferralSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await applyReferral(referralCodeInput);
-    if (res?.success) {
-      setReferralCodeInput("");
     }
   };
 
@@ -1273,11 +1262,12 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
         <Popup
           isOpen={isReferralModalOpen}
           onClose={() => setIsReferralModalOpen(false)}
-          title="Refer Friends & Earn 500 SBS Points"
+          title="Refer Friends & Earn Rewards"
         >
           <div className="space-y-4 py-2">
             <p className="text-xs text-gray-600 leading-relaxed">
-              Give your friends <strong>₹200 off</strong> on their first fabric purchase of ₹1,000+. When they complete their order, you automatically get <strong>500 SBS Points</strong> added to your account!
+              {(customer as any)?.referral_message ||
+                "Share your referral code or link with friends to earn bonus rewards when they complete their order."}
             </p>
 
             {/* Referral Code Box */}
@@ -1346,29 +1336,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
             >
               Share on WhatsApp
             </button>
-
-            {/* Apply Friend's Referral Code */}
-            <form onSubmit={handleApplyReferralSubmit} className="border-t border-gray-200 pt-4 space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
-                Have a Friend&apos;s Referral Code?
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={referralCodeInput}
-                  onChange={(e) => setReferralCodeInput(e.target.value)}
-                  placeholder="Enter referral code (e.g. REF-6CA155-535D)"
-                  className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-900 outline-none focus:border-[#E65100]"
-                />
-                <button
-                  type="submit"
-                  disabled={isApplyingReferral || !referralCodeInput.trim()}
-                  className="rounded-lg bg-[#E65100] px-4 py-2 text-xs font-bold text-white hover:bg-[#cf4800] disabled:opacity-50 cursor-pointer"
-                >
-                  {isApplyingReferral ? "Applying..." : "Apply"}
-                </button>
-              </div>
-            </form>
           </div>
         </Popup>
       )}
