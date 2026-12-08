@@ -1,6 +1,6 @@
 {
   "name": "@defx/storefront-core",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Framework-agnostic React SDK for Defx multi-store ecommerce storefronts",
   "type": "module",
   "packageManager": "yarn@4.12.0",
