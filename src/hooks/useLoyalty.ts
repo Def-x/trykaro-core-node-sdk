@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCore } from "../context/CoreProvider";
 import {
   getLoyaltyProfileAction,
@@ -185,6 +185,8 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
   const [transactionsTotalCount, setTransactionsTotalCount] = useState<number>(0);
   const [transactionsPage, setTransactionsPage] = useState<number>(1);
   const [transactionsPerPage, setTransactionsPerPage] = useState<number>(20);
+  const transactionsPageRef = useRef<number>(1);
+  const transactionsPerPageRef = useRef<number>(20);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRewardsLoading, setIsRewardsLoading] = useState<boolean>(false);
   const [isClaimsLoading, setIsClaimsLoading] = useState<boolean>(false);
@@ -304,8 +306,8 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
 
   const fetchTransactions = useCallback(
     async (params: { page?: number; per_page?: number } = {}) => {
-      const page = params.page ?? transactionsPage;
-      const perPage = params.per_page ?? transactionsPerPage;
+      const page = params.page ?? transactionsPageRef.current;
+      const perPage = params.per_page ?? transactionsPerPageRef.current;
 
       if (!isLoyaltyEnabled || (!token && !signedIn)) {
         setTransactions([]);
@@ -330,8 +332,12 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         if (res?.transactions && Array.isArray(res.transactions)) {
           setTransactions(res.transactions);
           setTransactionsTotalCount(res.total_count ?? res.transactions.length);
-          if (res.page) setTransactionsPage(res.page);
-          if (res.per_page) setTransactionsPerPage(res.per_page);
+          const nextPage = res.page ?? page;
+          const nextPerPage = res.per_page ?? perPage;
+          transactionsPageRef.current = nextPage;
+          transactionsPerPageRef.current = nextPerPage;
+          setTransactionsPage(nextPage);
+          setTransactionsPerPage(nextPerPage);
         } else {
           setTransactions([]);
           setTransactionsTotalCount(0);
@@ -344,7 +350,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         setIsTransactionsLoading(false);
       }
     },
-    [actions?.getLoyaltyTransactions, token, signedIn, config, transactionsPage, transactionsPerPage, isLoyaltyEnabled],
+    [actions?.getLoyaltyTransactions, token, signedIn, config, isLoyaltyEnabled],
   );
 
   useEffect(() => {

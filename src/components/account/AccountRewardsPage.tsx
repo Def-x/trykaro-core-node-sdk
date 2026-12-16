@@ -21,7 +21,7 @@ export interface AccountRewardsPageProps {
   className?: string;
 }
 
-type TabKey = "dashboard" | "rewards" | "claims" | "history" | "redeem";
+type TabKey = "dashboard" | "rewards" | "claims" | "history";
 
 interface ActivityRow {
   id: string | number;
@@ -40,7 +40,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
   className = "",
 }) => {
   const router = useStorefrontRouter(overrideRouter);
-  const { cart, setCart, auth, toast, actions, config } = useCore();
+  const { toast } = useCore();
   const { formatCurrency } = useCurrencyFormat();
 
   const {
@@ -66,12 +66,8 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
     isTransactionsLoading,
     refetchTransactions,
     isLoading,
-    isApplying,
-    isRemoving,
     isClaiming,
     claimingRewardId,
-    applyPoints,
-    removePoints,
     claimReward,
     copyReferralCode,
     copyReferralLink,
@@ -80,13 +76,10 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
 
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
-  const [pointsToRedeemInput, setPointsToRedeemInput] = useState<number>(100);
   const [historyFilter, setHistoryFilter] = useState<"all" | "earned" | "redeemed" | "expired">("all");
   const [codeCopied, setCodeCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [copiedClaimId, setCopiedClaimId] = useState<string | number | null>(null);
-  const [applyingClaimCode, setApplyingClaimCode] = useState<string | null>(null);
-  const [removingClaimCode, setRemovingClaimCode] = useState<string | null>(null);
 
   // Conversion rate (e.g. 100 pts = ₹10.00 or based on monetaryValue / availablePoints)
   const conversionRate = useMemo(() => {
@@ -117,88 +110,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
     if (success) {
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
-    }
-  };
-
-  const handleApplyCheckoutPoints = async () => {
-    if (!cart?.id) {
-      toast?.error?.("Please add items to your cart first.");
-      return;
-    }
-    await applyPoints({ cart_id: cart.id, points_to_use: pointsToRedeemInput });
-  };
-
-  const handleRemoveCheckoutPoints = async () => {
-    if (!cart?.id) {
-      toast?.error?.("No active cart found.");
-      return;
-    }
-    await removePoints({ cart_id: cart.id });
-  };
-
-  const handleApplyClaimedReward = async (code: string) => {
-    if (!cart?.id) {
-      toast?.error?.("Please add items to your cart first.");
-      return;
-    }
-    const token = auth?.token ?? (auth as any)?.access_token;
-    if (!token) {
-      toast?.error?.("Please sign in to apply a reward.");
-      return;
-    }
-    if (!actions?.applyDiscount) {
-      toast?.error?.("Discount action is not configured.");
-      return;
-    }
-    setApplyingClaimCode(code);
-    try {
-      const result = await actions.applyDiscount({
-        token,
-        code,
-        source: "web",
-        region_id: config?.regionId,
-        apiBaseUrl: config?.apiBaseUrl,
-        orgId: config?.storeId,
-      });
-      if (result?.serverError) {
-        toast?.error?.(result.serverError);
-        return;
-      }
-      setCart?.(result?.cart ?? result);
-      toast?.success?.(`Reward ${code} applied to cart!`);
-    } catch (err: any) {
-      toast?.error?.(err?.data?.error || err?.message || "Failed to apply claimed reward");
-    } finally {
-      setApplyingClaimCode(null);
-    }
-  };
-
-  const handleRemoveClaimedReward = async (code: string, discountId: string | number) => {
-    const token = auth?.token ?? (auth as any)?.access_token;
-    const removeFn = actions?.removeDiscountById || actions?.removeDiscount;
-    if (!removeFn) {
-      toast?.error?.("Remove discount action is not configured.");
-      return;
-    }
-    setRemovingClaimCode(code);
-    try {
-      const result = await removeFn({
-        token,
-        discount_id: discountId,
-        region_id: config?.regionId,
-        apiBaseUrl: config?.apiBaseUrl,
-        orgId: config?.storeId,
-      });
-      if (result?.serverError) {
-        toast?.error?.(result.serverError);
-        return;
-      }
-      setCart?.(result?.cart ?? result);
-      toast?.success?.(`Reward ${code} removed from cart.`);
-    } catch (err: any) {
-      toast?.error?.(err?.data?.error || err?.message || "Failed to remove claimed reward");
-    } finally {
-      setRemovingClaimCode(null);
     }
   };
 
@@ -325,6 +236,84 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
     );
   }
 
+  // ── Loading Skeleton Helpers ──
+  const renderRewardCardSkeletons = (count = 3, gridClass = "grid-cols-1 gap-4 md:grid-cols-3") => (
+    <div className={`grid ${gridClass} animate-pulse`}>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div key={idx} className="rounded-xl border border-gray-200 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-2 flex-1">
+              <div className="h-4 w-3/4 rounded bg-gray-200" />
+              <div className="h-3 w-full rounded bg-gray-100" />
+            </div>
+            <div className="h-5 w-16 rounded-full bg-gray-200" />
+          </div>
+          <div className="h-8 w-full rounded-lg bg-gray-200 mt-4" />
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderClaimRowSkeletons = (count = 3) => (
+    <div className="space-y-2.5 animate-pulse">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3.5 py-3"
+        >
+          <div className="space-y-1.5 flex-1">
+            <div className="h-3.5 w-40 rounded bg-gray-200" />
+            <div className="h-3 w-28 rounded bg-gray-100" />
+          </div>
+          <div className="h-7 w-24 rounded bg-gray-200" />
+        </div>
+      ))}
+    </div>
+  );
+
+  if (isLoading && !customer) {
+    return (
+      <div className={`w-full font-sans text-[#222222] animate-pulse ${className}`}>
+        <div className="flex flex-col gap-4 border-b border-gray-200 pb-4 mb-6 md:flex-row md:items-center md:justify-between">
+          <div className="h-4 w-48 rounded bg-gray-200" />
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="h-7 w-28 rounded-full bg-gray-200" />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8 shadow-sm">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-3">
+                <div className="h-4 w-44 rounded bg-gray-200" />
+                <div className="h-10 w-52 rounded bg-gray-300" />
+                <div className="h-3.5 w-64 rounded bg-gray-100" />
+              </div>
+              <div className="flex gap-2.5">
+                <div className="h-10 w-40 rounded-lg bg-gray-200" />
+                <div className="h-10 w-32 rounded-lg bg-gray-100" />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="rounded-xl border border-gray-200 bg-white p-5 space-y-2.5">
+                <div className="h-3.5 w-28 rounded bg-gray-200" />
+                <div className="h-7 w-24 rounded bg-gray-300" />
+                <div className="h-3 w-36 rounded bg-gray-100" />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-6">
+            <div className="h-5 w-48 rounded bg-gray-200 mb-4" />
+            {renderRewardCardSkeletons(3)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`w-full font-sans text-[#222222] ${className}`}>
       {/* ── Top Header / Breadcrumb & Nav Tabs ── */}
@@ -360,7 +349,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
                 label: claimsCount > 0 ? `My Claimed Vouchers (${claimsCount})` : "My Claimed Vouchers",
               },
               { key: "history", label: "Points Activity & History" },
-              { key: "redeem", label: "Redeem at Checkout" },
             ] as const
           ).map((tab) => {
             const isActive = activeTab === tab.key;
@@ -424,7 +412,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
               <div className="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("redeem")}
+                  onClick={() => setActiveTab("rewards")}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#E65100] px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#cf4800] transition-colors cursor-pointer"
                 >
                   <AccountShoppingBagIcon className="h-4 w-4" />
@@ -515,7 +503,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
             </div>
 
             {isRewardsLoading ? (
-              <p className="py-6 text-center text-xs text-gray-500">Loading available rewards...</p>
+              renderRewardCardSkeletons(3)
             ) : rewards.length === 0 ? (
               <p className="py-6 text-center text-xs text-gray-500">No rewards available right now.</p>
             ) : (
@@ -599,7 +587,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
             </div>
 
             {isClaimsLoading ? (
-              <p className="py-4 text-center text-xs text-gray-500">Loading claimed vouchers...</p>
+              renderClaimRowSkeletons(2)
             ) : claims.length === 0 ? (
               <p className="py-4 text-center text-xs text-gray-500">
                 No claimed vouchers yet. Claim a reward above to get a voucher code.
@@ -748,7 +736,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
           </div>
 
           {isRewardsLoading ? (
-            <p className="py-8 text-center text-xs text-gray-500">Loading available rewards...</p>
+            renderRewardCardSkeletons(6, "grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3")
           ) : rewards.length === 0 ? (
             <p className="py-8 text-center text-xs text-gray-500">No rewards available right now.</p>
           ) : (
@@ -828,7 +816,7 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
           </div>
 
           {isClaimsLoading ? (
-            <p className="py-8 text-center text-xs text-gray-500">Loading claimed vouchers...</p>
+            renderClaimRowSkeletons(3)
           ) : claims.length === 0 ? (
             <p className="py-8 text-center text-xs text-gray-500">
               You haven&apos;t claimed any rewards yet.
@@ -915,7 +903,30 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {filteredActivity.length === 0 ? (
+                  {isTransactionsLoading ? (
+                    Array.from({ length: 5 }).map((_, idx) => (
+                      <tr key={idx} className="animate-pulse">
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-6 w-6 shrink-0 rounded-full bg-gray-200" />
+                            <div className="space-y-1.5">
+                              <div className="h-3.5 w-44 rounded bg-gray-200" />
+                              <div className="h-2.5 w-28 rounded bg-gray-100" />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="h-3.5 w-20 rounded bg-gray-200" />
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <div className="ml-auto h-3.5 w-14 rounded bg-gray-200" />
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <div className="ml-auto h-5 w-16 rounded bg-gray-200" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : filteredActivity.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-8 text-center text-xs text-gray-500">
                         No transactions found for this filter.
@@ -1016,227 +1027,6 @@ export const AccountRewardsPage: React.FC<AccountRewardsPageProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab 3: Redeem at Checkout ── */}
-      {activeTab === "redeem" && (
-        <div className="flex flex-col gap-6">
-          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full">
-            <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
-              <div className="rounded-lg bg-orange-100 p-2 text-[#E65100]">
-                <AccountShoppingBagIcon className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900">Redeem Points on Active Cart</h3>
-                <p className="text-xs text-gray-500">
-                  Available: <strong>{displayPoints.toLocaleString()} Points</strong> (Worth{" "}
-                  <strong>{formatCurrency(displayMonetaryValue)}</strong>)
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 space-y-4">
-              {cart?.id ? (
-                <div className="rounded-lg bg-gray-50 p-4 border border-gray-200 text-xs">
-                  <div className="flex justify-between text-gray-700 mb-1">
-                    <span>Active Cart:</span>
-                    <span className="font-mono text-gray-900">{cart.id}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-700">
-                    <span>Items in Cart:</span>
-                    <span className="font-semibold text-gray-900">
-                      {cart.item_count ?? cart.line_items?.length ?? 1} item(s)
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-lg bg-amber-50 p-4 border border-amber-200 text-xs text-amber-800">
-                  <p className="font-semibold">No active cart found</p>
-                  <p className="mt-1">
-                    Add fabrics to your cart to apply points directly during checkout. You can also test the points application simulator below.
-                  </p>
-                </div>
-              )}
-
-              <div>
-                <label className="text-xs font-bold text-gray-700">
-                  Points to Use (Minimum: 100 pts)
-                </label>
-                <div className="mt-1 flex items-center gap-2">
-                  <input
-                    type="number"
-                    value={pointsToRedeemInput}
-                    onChange={(e) => setPointsToRedeemInput(Number(e.target.value))}
-                    max={displayPoints}
-                    min={100}
-                    step={50}
-                    className="flex-1 rounded-lg border border-gray-300 p-2.5 text-sm font-semibold text-gray-900 outline-none focus:border-[#E65100]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPointsToRedeemInput(displayPoints)}
-                    className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
-                  >
-                    Use Max
-                  </button>
-                </div>
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="flex flex-wrap gap-2 pt-1">
-                {[100, 250, 500, 1000].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setPointsToRedeemInput(preset)}
-                    className="rounded-md border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-orange-50 hover:border-orange-300 hover:text-[#E65100] transition-colors cursor-pointer"
-                  >
-                    {preset} Pts ({formatCurrency(preset * conversionRate)})
-                  </button>
-                ))}
-              </div>
-
-              {/* Discount Preview */}
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800">
-                <div className="flex items-center justify-between font-bold text-sm">
-                  <span>Estimated Savings:</span>
-                  <span className="text-emerald-700">
-                    -{formatCurrency(pointsToRedeemInput * conversionRate)}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-emerald-600">
-                  Remaining balance after redemption:{" "}
-                  <strong>
-                    {Math.max(0, displayPoints - pointsToRedeemInput).toLocaleString()} Points
-                  </strong>
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={handleApplyCheckoutPoints}
-                  disabled={isApplying || pointsToRedeemInput <= 0}
-                  className="flex-1 rounded-lg bg-[#E65100] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#cf4800] transition-colors disabled:opacity-60 cursor-pointer"
-                >
-                  {isApplying ? "Applying Points..." : `Apply ${pointsToRedeemInput} Points to Cart`}
-                </button>
-                {cart?.id && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveCheckoutPoints}
-                    disabled={isRemoving}
-                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer"
-                  >
-                    {isRemoving ? "Removing..." : "Remove Applied Points"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* ── Apply Claimed Reward to Active Cart ── */}
-          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs max-w-2xl mx-auto w-full">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-orange-100 p-2 text-[#E65100]">
-                  <AccountGiftIcon className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-gray-900">Apply Claimed Reward</h3>
-                  <p className="text-xs text-gray-500">
-                    Apply your claimed voucher codes directly to your active cart
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab("rewards")}
-                className="text-xs font-semibold text-[#E65100] hover:underline cursor-pointer"
-              >
-                Get More Vouchers &rarr;
-              </button>
-            </div>
-
-            <div className="mt-5">
-              {isClaimsLoading ? (
-                <p className="py-6 text-center text-xs text-gray-500">Loading claimed rewards...</p>
-              ) : claims.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50/70 p-6 text-center">
-                  <p className="text-xs text-gray-500">
-                    No claimed rewards available yet. Claim a reward from the catalog to apply it at checkout.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("rewards")}
-                    className="mt-3 inline-flex items-center rounded-lg bg-[#E65100] px-4 py-2 text-xs font-semibold text-white hover:bg-[#cf4800] transition-colors cursor-pointer"
-                  >
-                    Browse Vouchers
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {claims.map((claim) => {
-                    const code = claim.voucher_code || claim.coupon_code || claim.code || claim.discount_code;
-                    const appliedDiscount = ((cart as any)?.cart_discounts || []).find(
-                      (d: any) => code && String(d?.code || "").toLowerCase() === String(code).toLowerCase(),
-                    );
-                    const isApplied = Boolean(appliedDiscount);
-                    const isApplyingThis = Boolean(code && applyingClaimCode === code);
-                    const isRemovingThis = Boolean(code && removingClaimCode === code);
-                    const isInactive =
-                      claim.status &&
-                      !["active", "claimed", "available"].includes(String(claim.status).toLowerCase());
-
-                    return (
-                      <div
-                        key={claim.id}
-                        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-gray-200 p-4"
-                      >
-                        <div>
-                          <p className="text-sm font-bold text-gray-900">
-                            {claim.reward_name || claim.name || "Claimed Reward"}
-                          </p>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            Status: <span className="font-semibold capitalize">{claim.status || "active"}</span>
-                            {claim.expires_at ? ` • Expires ${formatTransactionDate(claim.expires_at)}` : ""}
-                          </p>
-                        </div>
-
-                        {code && (
-                          <div className="flex items-center gap-2">
-                            <span className="rounded border border-gray-300 bg-gray-50 px-2.5 py-1.5 font-mono text-xs font-bold text-gray-900">
-                              {code}
-                            </span>
-                            {isApplied ? (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveClaimedReward(code, appliedDiscount.id)}
-                                disabled={isRemovingThis}
-                                className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100 transition-colors disabled:opacity-60 cursor-pointer"
-                              >
-                                {isRemovingThis ? "Removing..." : "Remove"}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleApplyClaimedReward(code)}
-                                disabled={isApplyingThis || Boolean(isInactive)}
-                                className="rounded-lg bg-[#E65100] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#cf4800] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                              >
-                                {isApplyingThis ? "Applying..." : "Apply to Cart"}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       )}

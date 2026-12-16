@@ -1051,7 +1051,7 @@ declare class DeveloperErrorBoundary extends Component<DeveloperErrorBoundaryPro
     constructor(props: DeveloperErrorBoundaryProps);
     static getDerivedStateFromError(error: Error): DeveloperErrorBoundaryState;
     componentDidCatch(error: Error, errorInfo: ErrorInfo): void;
-    render(): string | number | bigint | boolean | Iterable<React__default.ReactNode> | Promise<string | number | bigint | boolean | React__default.ReactPortal | React__default.ReactElement<unknown, string | React__default.JSXElementConstructor<any>> | Iterable<React__default.ReactNode>> | React__default.JSX.Element;
+    render(): string | number | bigint | boolean | React__default.JSX.Element | Iterable<React__default.ReactNode> | Promise<string | number | bigint | boolean | React__default.ReactPortal | React__default.ReactElement<unknown, string | React__default.JSXElementConstructor<any>> | Iterable<React__default.ReactNode>>;
 }
 
 interface GtmConfig {

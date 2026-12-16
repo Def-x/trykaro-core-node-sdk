@@ -53,15 +53,14 @@ export const useLogout = (): (() => Promise<void>) => {
           "access_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/";
       }
 
-      // Clear HttpOnly cookies on the host server if /api/logout exists
+      // Clear HttpOnly cookies on the host server if /api/logout exists (non-blocking)
       try {
-        await fetch("/api/logout", { method: "POST" });
+        void fetch("/api/logout", { method: "POST", keepalive: true }).catch(() => {});
       } catch (e) {
         // Optional route on host — non-blocking
       }
 
       router.push("/");
-      router.refresh();
       return;
     }
 
