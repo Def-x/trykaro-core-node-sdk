@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useCore } from "../../context/CoreProvider";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
-import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -23,6 +22,8 @@ export const CouponSection: React.FC = () => {
     monetaryValue,
     claims,
     referralEnabled,
+    checkoutCalculation,
+    isCalculating: isCalculatingLoyalty,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -31,7 +32,13 @@ export const CouponSection: React.FC = () => {
     applyReferral,
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
-  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState<number>(100);
+  const pointsToRedeem = Number(
+    checkoutCalculation?.points_to_redeem ?? checkoutCalculation?.max_redeemable_points ?? 0,
+  );
+  const loyaltyDiscountAmount = Number(checkoutCalculation?.discount_amount_inr ?? 0);
+  const currentlyAppliedPoints = Number(checkoutCalculation?.currently_applied_points ?? 0);
+  const currentlyAppliedDiscount = Number(checkoutCalculation?.currently_applied_discount_inr ?? 0);
+  const isEligibleToRedeem = Boolean(checkoutCalculation?.eligible) && pointsToRedeem > 0;
 
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -477,12 +484,6 @@ export const CouponSection: React.FC = () => {
                   </div>
                 </div>
               )}
-              {isLoyaltyEnabled && referralEnabled && token && (
-                <ReferralCodeBox
-                  onApply={applyReferral}
-                  isApplying={isApplyingReferral}
-                />
-              )}
             </div>
           )}
         </>
@@ -511,85 +512,76 @@ export const CouponSection: React.FC = () => {
 
           {isLoyaltyOpen && (
             <div className="mt-3 flex flex-col gap-3 rounded-xl bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-white p-3.5 border border-amber-200/80 shadow-xs">
-              <div className="flex items-center justify-between text-xs text-gray-700">
+              <div className="flex items-center justify-between text-xs text-gray-700 flex-wrap gap-1">
                 <span>
                   Available: <strong>{availablePoints.toLocaleString()} pts</strong> (Worth <strong>{formatCurrency(monetaryValue)}</strong>)
                 </span>
-                <span className="text-emerald-700 font-semibold text-[11px]">
-                  Saves {formatCurrency(Math.min(availablePoints, Math.max(0, loyaltyPointsInput)) * (availablePoints > 0 && monetaryValue > 0 ? monetaryValue / availablePoints : 0.877))}
-                </span>
+                {currentlyAppliedPoints > 0 ? (
+                  <span className="text-emerald-700 font-semibold text-[11px]">
+                    Applied: {currentlyAppliedPoints.toLocaleString()} pts (-{formatCurrency(currentlyAppliedDiscount)})
+                  </span>
+                ) : isEligibleToRedeem ? (
+                  <span className="text-emerald-700 font-semibold text-[11px]">
+                    Max allowed: {pointsToRedeem.toLocaleString()} pts (-{formatCurrency(loyaltyDiscountAmount)})
+                  </span>
+                ) : null}
               </div>
 
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  aria-label="Points to redeem"
-                  value={loyaltyPointsInput}
-                  onChange={(e) => setLoyaltyPointsInput(Math.min(availablePoints, Math.max(0, Number(e.target.value))))}
-                  min={100}
-                  max={availablePoints}
-                  step={50}
-                  placeholder="Min 100 pts"
-                  className="border border-amber-300 rounded-lg px-3 py-2 text-[13px] text-gray-900 font-semibold outline-none flex-1 bg-white focus:border-[#E65100]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setLoyaltyPointsInput(availablePoints)}
-                  className="px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-bold text-[#E65100] hover:bg-orange-50 cursor-pointer shrink-0"
-                >
-                  Max
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!cart?.id) {
-                      triggerToast.error("Cart not found");
-                      return;
-                    }
-                    await applyPoints({
-                      cart_id: String(cart.id),
-                      points_to_use: loyaltyPointsInput,
-                    });
-                  }}
-                  disabled={isApplyingLoyalty || loyaltyPointsInput < 100 || loyaltyPointsInput > availablePoints}
-                  className="text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0 shadow-xs"
-                  style={{ background: "var(--core-primary, #E65100)" }}
-                >
-                  {isApplyingLoyalty ? "APPLYING..." : "REDEEM"}
-                </button>
-                {cart?.id && (
+              {isCalculatingLoyalty && !checkoutCalculation ? (
+                <p className="text-xs text-gray-500">Calculating max redeemable points...</p>
+              ) : currentlyAppliedPoints > 0 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-emerald-700">
+                    {currentlyAppliedPoints.toLocaleString()} pts applied to your cart
+                  </span>
+                  {cart?.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await removePoints({ cart_id: String(cart.id) });
+                      }}
+                      disabled={isRemovingLoyalty}
+                      className="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer shrink-0"
+                    >
+                      {isRemovingLoyalty ? "REMOVING..." : "REMOVE"}
+                    </button>
+                  )}
+                </div>
+              ) : isEligibleToRedeem ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-gray-700">
+                    Apply max <strong>{pointsToRedeem.toLocaleString()} pts</strong> (Save {formatCurrency(loyaltyDiscountAmount)})
+                  </span>
                   <button
                     type="button"
                     onClick={async () => {
-                      await removePoints({ cart_id: String(cart.id) });
+                      if (!cart?.id) {
+                        triggerToast.error("Cart not found");
+                        return;
+                      }
+                      await applyPoints({
+                        cart_id: String(cart.id),
+                      });
                     }}
-                    disabled={isRemovingLoyalty}
-                    className="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-60 cursor-pointer shrink-0"
+                    disabled={isApplyingLoyalty || isCalculatingLoyalty}
+                    className="text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0 shadow-xs"
+                    style={{ background: "var(--core-primary, #E65100)" }}
                   >
-                    {isRemovingLoyalty ? "REMOVING..." : "REMOVE"}
+                    {isApplyingLoyalty ? "APPLYING..." : `APPLY ${pointsToRedeem.toLocaleString()} PTS`}
                   </button>
-                )}
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {[100, 250, 500, 1000]
-                  .filter((p) => p <= availablePoints)
-                  .map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setLoyaltyPointsInput(preset)}
-                      className={`px-2.5 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
-                        loyaltyPointsInput === preset
-                          ? "bg-[#E65100] text-white border-[#E65100]"
-                          : "bg-white text-gray-700 border-amber-200 hover:border-amber-400"
-                      }`}
-                    >
-                      {preset} Pts (-{formatCurrency(preset * (availablePoints > 0 && monetaryValue > 0 ? monetaryValue / availablePoints : 0.877))})
-                    </button>
-                  ))}
-              </div>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-800">
+                  {checkoutCalculation?.reason ||
+                    checkoutCalculation?.message ||
+                    (checkoutCalculation?.allow_with_other_offers === false &&
+                    appliedDiscounts.length > 0
+                      ? "Points cannot be combined with applied coupons or rewards."
+                      : checkoutCalculation?.min_order_amount_required
+                        ? `Minimum order of ${formatCurrency(checkoutCalculation.min_order_amount_required)} required to redeem points.`
+                        : "Points redemption is not available for this cart.")}
+                </p>
+              )}
             </div>
           )}
         </div>

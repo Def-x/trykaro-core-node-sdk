@@ -6,7 +6,6 @@ import { useCore } from "../../context/CoreProvider";
 import { useAddToCart } from "../../hooks/useAddToCart";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
-import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -91,6 +90,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     monetaryValue,
     claims,
     referralEnabled,
+    checkoutCalculation,
+    isCalculating: isCalculatingLoyalty,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -98,12 +99,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     removePoints,
     applyReferral,
   } = useLoyalty({ autoFetch: Boolean(token) });
-  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState<number>(100);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
-  const pointsConversionRate =
-    availablePoints > 0 && monetaryValue > 0
-      ? monetaryValue / availablePoints
-      : 0.877;
+  const pointsToRedeem = Number(
+    checkoutCalculation?.points_to_redeem ?? checkoutCalculation?.max_redeemable_points ?? 0,
+  );
+  const loyaltyDiscountAmount = Number(checkoutCalculation?.discount_amount_inr ?? 0);
+  const currentlyAppliedPoints = Number(checkoutCalculation?.currently_applied_points ?? 0);
+  const currentlyAppliedDiscount = Number(checkoutCalculation?.currently_applied_discount_inr ?? 0);
+  const isEligibleToRedeem = Boolean(checkoutCalculation?.eligible) && pointsToRedeem > 0;
   const freeShippingThreshold = propThreshold ?? config?.freeShippingThreshold;
   const hasFreeShippingConfig = typeof freeShippingThreshold === "number" && freeShippingThreshold > 0;
 
@@ -770,13 +773,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   )}
                 </>
               )}
-
-              {isLoyaltyEnabled && referralEnabled && token && (
-                <ReferralCodeBox
-                  onApply={applyReferral}
-                  isApplying={isApplyingReferral}
-                />
-              )}
             </div>
           )}
 
@@ -807,86 +803,83 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="mt-2.5 pt-2 border-t border-amber-200/60 space-y-2.5">
                   <div className="flex items-center justify-between text-[11px] text-gray-600">
                     <span>
-                      Worth: <strong className="text-gray-900">{formatCurrency(monetaryValue)}</strong>
+                      Balance: <strong className="text-gray-900">{availablePoints.toLocaleString()} pts</strong> ({formatCurrency(monetaryValue)})
                     </span>
-                    <span className="text-emerald-700 font-semibold">
-                      Saves {formatCurrency(Math.min(availablePoints, Math.max(0, loyaltyPointsInput)) * pointsConversionRate)}
-                    </span>
+                    {currentlyAppliedPoints > 0 ? (
+                      <span className="text-emerald-700 font-semibold">
+                        Applied: {currentlyAppliedPoints.toLocaleString()} pts (-{formatCurrency(currentlyAppliedDiscount)})
+                      </span>
+                    ) : isEligibleToRedeem ? (
+                      <span className="text-emerald-700 font-semibold">
+                        Max allowed: {pointsToRedeem.toLocaleString()} pts (-{formatCurrency(loyaltyDiscountAmount)})
+                      </span>
+                    ) : null}
                   </div>
 
-                  <div className="flex gap-1.5">
-                    <input
-                      type="number"
-                      min={100}
-                      max={availablePoints}
-                      step={50}
-                      value={loyaltyPointsInput}
-                      onChange={(e) => setLoyaltyPointsInput(Math.min(availablePoints, Math.max(0, Number(e.target.value))))}
-                      className="flex-1 px-3 py-1.5 border border-amber-300 rounded-lg text-xs font-semibold text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-[#E65100]"
-                      placeholder="Min 100 pts"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setLoyaltyPointsInput(availablePoints)}
-                      className="px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg text-[11px] font-bold text-[#E65100] hover:bg-orange-50 cursor-pointer shrink-0"
-                    >
-                      Max
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!cart?.id) {
-                          toast?.error?.("Cart not found");
-                          return;
-                        }
-                        await applyPoints({
-                          cart_id: String(cart.id),
-                          points_to_use: loyaltyPointsInput,
-                        });
-                      }}
-                      disabled={isApplyingLoyalty || loyaltyPointsInput < 100 || loyaltyPointsInput > availablePoints}
-                      className="px-3.5 py-1.5 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 shadow-xs bg-[#E65100] hover:bg-[#cf4800]"
-                    >
-                      {isApplyingLoyalty ? "Applying..." : "Apply"}
-                    </button>
-                    {cart?.id && (
+                  {isCalculatingLoyalty && !checkoutCalculation ? (
+                    <p className="text-[11px] text-gray-500">Calculating max redeemable points...</p>
+                  ) : currentlyAppliedPoints > 0 ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-emerald-700">
+                        {currentlyAppliedPoints.toLocaleString()} pts applied to this cart
+                      </span>
+                      {cart?.id && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await removePoints({ cart_id: String(cart.id) });
+                          }}
+                          disabled={isRemovingLoyalty}
+                          className="px-3 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer shrink-0"
+                          title="Remove applied loyalty points from cart"
+                        >
+                          {isRemovingLoyalty ? "Removing..." : "Remove"}
+                        </button>
+                      )}
+                    </div>
+                  ) : isEligibleToRedeem ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-gray-700">
+                        Redeem up to <strong>{pointsToRedeem.toLocaleString()} pts</strong> (Save {formatCurrency(loyaltyDiscountAmount)})
+                      </span>
                       <button
                         type="button"
                         onClick={async () => {
-                          await removePoints({ cart_id: String(cart.id) });
+                          if (!cart?.id) {
+                            toast?.error?.("Cart not found");
+                            return;
+                          }
+                          await applyPoints({
+                            cart_id: String(cart.id),
+                          });
                         }}
-                        disabled={isRemovingLoyalty}
-                        className="px-2.5 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer shrink-0"
-                        title="Remove applied loyalty points from cart"
+                        disabled={isApplyingLoyalty || isCalculatingLoyalty}
+                        className="px-3.5 py-1.5 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 shadow-xs bg-[#E65100] hover:bg-[#cf4800]"
                       >
-                        {isRemovingLoyalty ? "Removing..." : "Remove"}
+                        {isApplyingLoyalty ? "Applying..." : `Apply ${pointsToRedeem.toLocaleString()} Pts`}
                       </button>
-                    )}
-                  </div>
-
-                  {/* Preset chips */}
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {[100, 250, 500, 1000]
-                      .filter((p) => p <= availablePoints)
-                      .map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setLoyaltyPointsInput(preset)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
-                            loyaltyPointsInput === preset
-                              ? "bg-[#E65100] text-white border-[#E65100]"
-                              : "bg-white text-gray-700 border-amber-200 hover:border-amber-400"
-                          }`}
-                        >
-                          {preset} Pts (-{formatCurrency(preset * pointsConversionRate)})
-                        </button>
-                      ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-amber-800">
+                      {checkoutCalculation?.reason ||
+                        checkoutCalculation?.message ||
+                        (checkoutCalculation?.allow_with_other_offers === false &&
+                        (appliedDiscounts.length > 0 || rawPromoTotal > 0)
+                          ? "Points cannot be combined with applied coupons or rewards."
+                          : checkoutCalculation?.min_order_amount_required &&
+                              rawItemTotal < Number(checkoutCalculation.min_order_amount_required)
+                            ? `Minimum order of ${formatCurrency(checkoutCalculation.min_order_amount_required)} required to redeem points.`
+                            : "Points redemption is not available for this cart.")}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="mt-1 text-[11px] text-gray-500">
-                  You have {availablePoints.toLocaleString()} points worth {formatCurrency(monetaryValue)}. Click Redeem to apply points.
+                  {currentlyAppliedPoints > 0
+                    ? `${currentlyAppliedPoints.toLocaleString()} points applied (-${formatCurrency(currentlyAppliedDiscount)}).`
+                    : isEligibleToRedeem
+                      ? `Up to ${pointsToRedeem.toLocaleString()} points (${formatCurrency(loyaltyDiscountAmount)} off) can be applied.`
+                      : `You have ${availablePoints.toLocaleString()} points worth ${formatCurrency(monetaryValue)}.`}
                 </p>
               )}
             </div>
@@ -943,6 +936,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               )}
 
 
+              {rawAdjustmentTotal > rawPromoTotal && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>{rawPromoTotal > 0 ? "Points / Adjustment" : "Adjustment"}</span>
+                  <span>− {formatCurrency(rawPromoTotal > 0 ? rawAdjustmentTotal - rawPromoTotal : rawAdjustmentTotal)}</span>
+                </div>
+              )}
+
               <div className="flex justify-between text-gray-600">
                 <span>Tax</span>
                 <span>
@@ -982,11 +982,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </span>
               </div>
 
-              {/* Savings callout banner - Adjustment value is total save */}
+              {/* Savings callout banner - use max of adjustment total and promo total */}
               {(() => {
-                const totalSavings = rawAdjustmentTotal > 0
-                  ? rawAdjustmentTotal
-                  : rawPromoTotal;
+                const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
                 if (totalSavings > 0) {
                   return (
                     <p className="text-[12px] font-[var(--font-bold)] text-emerald-600 text-right mt-1">

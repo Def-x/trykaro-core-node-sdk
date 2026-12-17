@@ -1,5 +1,5 @@
-import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-CU3ALFLE.js';
-export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-CU3ALFLE.js';
+import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, calculateLoyaltyCheckoutAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-6QVQOXC2.js';
+export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, calculateLoyaltyCheckoutAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-6QVQOXC2.js';
 import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-KUPM7C2N.js';
 export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-KUPM7C2N.js';
 import { getPaymentGateway } from './chunk-UG7KTLQ5.js';
@@ -10,10 +10,10 @@ export { initMetaPixelConfig, trackMetaAddPaymentInfo, trackMetaAddToCart, track
 import { initDeveloperPostHog, setDeveloperSuperProperties, identifyDeveloperUser, captureDeveloperException, devLogger, getDeveloperPostHog } from './chunk-W6GQUMET.js';
 export { POSTHOG_INSTANCES, captureDeveloperException, devLogger, getDeveloperPostHog, getMerchantPostHog, getPostHogInstance, identifyDeveloperUser, initDeveloperPostHog, initMerchantPostHog, initPostHog, logDeveloper, resetDeveloperPostHog, sanitizePostHogToken, setDeveloperSuperProperties } from './chunk-W6GQUMET.js';
 import { __publicField } from './chunk-V6TY7KAL.js';
-import React7, { createContext, useEffect, useState, useRef, useCallback, useMemo, useContext, Component } from 'react';
+import React6, { createContext, useEffect, useState, useRef, useCallback, useMemo, useContext, Component } from 'react';
 import { createPortal } from 'react-dom';
-import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { useRazorpay } from 'react-razorpay';
+import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import Cookies from 'js-cookie';
 import { useUser, useClerk } from '@clerk/nextjs';
 import { flatten, map, compact, filter, uniqBy } from 'lodash';
@@ -552,6 +552,8 @@ var useLoyalty = (options = {}) => {
   const [isRewardsLoading, setIsRewardsLoading] = useState(false);
   const [isClaimsLoading, setIsClaimsLoading] = useState(false);
   const [isTransactionsLoading, setIsTransactionsLoading] = useState(false);
+  const [checkoutCalculation, setCheckoutCalculation] = useState(null);
+  const [isCalculating, setIsCalculating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
@@ -704,11 +706,56 @@ var useLoyalty = (options = {}) => {
       fetchTransactions({ page: 1, per_page: 20 });
     }
   }, [isLoyaltyEnabled, autoFetch, token, signedIn, fetchProfile, fetchRewards, fetchClaims, fetchTransactions]);
+  const calculateCheckout = useCallback(
+    async (payload = {}) => {
+      const targetCartId = payload?.cart_id || cart?.id;
+      if (!isLoyaltyEnabled || !token && !signedIn || !targetCartId) {
+        setCheckoutCalculation(null);
+        return { success: false };
+      }
+      setIsCalculating(true);
+      try {
+        const calcFn = actions?.calculateLoyaltyCheckout || calculateLoyaltyCheckoutAction;
+        const res = await calcFn(
+          { cart_id: String(targetCartId) },
+          {
+            token,
+            config,
+            apiBaseUrl: config?.apiBaseUrl,
+            orgId: config?.storeId
+          }
+        );
+        if (res?.calculation) {
+          setCheckoutCalculation({
+            ...res.calculation,
+            message: res.calculation.message ?? res.message,
+            reason: res.calculation.reason ?? res.reason
+          });
+          return { success: true, ...res };
+        }
+        setCheckoutCalculation(null);
+        return res || { success: false };
+      } catch (err) {
+        console.warn("Failed to calculate loyalty checkout:", err);
+        return { success: false, serverError: err?.message };
+      } finally {
+        setIsCalculating(false);
+      }
+    },
+    [actions?.calculateLoyaltyCheckout, cart?.id, token, signedIn, config, isLoyaltyEnabled]
+  );
+  const cartItemsCount = cart?.item_count ?? cart?.line_items?.length ?? 0;
+  const cartTotal = cart?.total ?? cart?.subtotal ?? 0;
+  useEffect(() => {
+    if (isLoyaltyEnabled && autoFetch && (token || signedIn) && cart?.id) {
+      calculateCheckout({ cart_id: cart.id });
+    } else {
+      setCheckoutCalculation(null);
+    }
+  }, [isLoyaltyEnabled, autoFetch, token, signedIn, cart?.id, cartItemsCount, cartTotal, calculateCheckout]);
   const applyPoints = useCallback(
-    async ({
-      cart_id,
-      points_to_use
-    }) => {
+    async (payload = {}) => {
+      const { cart_id, points_to_use } = payload;
       if (!isLoyaltyEnabled) {
         const errMsg = "Loyalty rewards program is not active for this store";
         toast?.error?.(errMsg);
@@ -720,7 +767,7 @@ var useLoyalty = (options = {}) => {
         toast?.error?.(errMsg);
         return { success: false, serverError: errMsg };
       }
-      if (!points_to_use || points_to_use <= 0) {
+      if (points_to_use !== void 0 && points_to_use !== null && points_to_use <= 0) {
         const errMsg = "Please enter a valid amount of points to redeem";
         toast?.error?.(errMsg);
         return { success: false, serverError: errMsg };
@@ -728,11 +775,14 @@ var useLoyalty = (options = {}) => {
       setIsApplying(true);
       try {
         const applyFn = actions?.applyLoyaltyPoints || applyLoyaltyPointsAction;
+        const applyPayload = {
+          cart_id: String(targetCartId)
+        };
+        if (points_to_use !== void 0 && points_to_use !== null) {
+          applyPayload.points_to_use = Number(points_to_use);
+        }
         const res = await applyFn(
-          {
-            cart_id: String(targetCartId),
-            points_to_use: Number(points_to_use)
-          },
+          applyPayload,
           {
             token,
             config,
@@ -756,30 +806,31 @@ var useLoyalty = (options = {}) => {
           } catch {
           }
         }
+        const appliedPoints = Number(
+          res?.points_applied ?? res?.points_to_use ?? points_to_use ?? 0
+        );
         toast?.success?.(
-          `Successfully applied ${points_to_use} points to your cart!`
+          res?.message || `Successfully applied ${appliedPoints} points to your cart!`
         );
         const convRate = customer && customer.available_points > 0 && customer.monetary_value_inr > 0 ? customer.monetary_value_inr / customer.available_points : 0.877;
-        setCustomer(
-          (prev) => prev ? {
+        setCustomer((prev) => {
+          if (!prev) return null;
+          const nextAvailable = typeof res?.remaining_points === "number" ? Math.max(0, res.remaining_points) : Math.max(0, prev.available_points - appliedPoints);
+          return {
             ...prev,
-            available_points: Math.max(
-              0,
-              prev.available_points - Number(points_to_use)
-            ),
-            total_redeemed: (prev.total_redeemed || 0) + Number(points_to_use),
+            available_points: nextAvailable,
+            total_redeemed: (prev.total_redeemed || 0) + appliedPoints,
             monetary_value_inr: Math.max(
               0,
-              Math.round(
-                (prev.available_points - Number(points_to_use)) * convRate * 100
-              ) / 100
+              Math.round(nextAvailable * convRate * 100) / 100
             )
-          } : null
-        );
+          };
+        });
+        await calculateCheckout({ cart_id: targetCartId });
         return {
           success: true,
           cart_id: String(targetCartId),
-          points_to_use,
+          points_to_use: appliedPoints,
           ...res
         };
       } catch (err) {
@@ -793,7 +844,7 @@ var useLoyalty = (options = {}) => {
         setIsApplying(false);
       }
     },
-    [cart?.id, actions, token, config, setCart, toast, customer, isLoyaltyEnabled]
+    [cart?.id, actions, token, config, setCart, toast, customer, isLoyaltyEnabled, calculateCheckout]
   );
   const removePoints = useCallback(
     async (payload = {}) => {
@@ -833,6 +884,7 @@ var useLoyalty = (options = {}) => {
         }
         toast?.success?.("Loyalty points removed from your cart");
         await fetchProfile();
+        await calculateCheckout({ cart_id: targetCartId });
         return {
           success: true,
           cart_id: String(targetCartId),
@@ -846,7 +898,7 @@ var useLoyalty = (options = {}) => {
         setIsRemoving(false);
       }
     },
-    [cart?.id, actions, token, config, setCart, toast, fetchProfile]
+    [cart?.id, actions, token, config, setCart, toast, fetchProfile, calculateCheckout]
   );
   const claimReward = useCallback(
     async (rewardId) => {
@@ -1010,6 +1062,8 @@ var useLoyalty = (options = {}) => {
     isRewardsLoading,
     isClaimsLoading,
     isTransactionsLoading,
+    checkoutCalculation,
+    isCalculating,
     isApplying,
     isRemoving,
     isClaiming,
@@ -1020,6 +1074,7 @@ var useLoyalty = (options = {}) => {
     refetchRewards: fetchRewards,
     refetchClaims: fetchClaims,
     refetchTransactions: fetchTransactions,
+    calculateCheckout,
     applyPoints,
     removePoints,
     claimReward,
@@ -1028,72 +1083,6 @@ var useLoyalty = (options = {}) => {
     copyReferralLink,
     shareWhatsApp
   };
-};
-var ReferralCodeBox = ({
-  onApply,
-  isApplying = false
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [error, setError] = useState(null);
-  const [successMsg, setSuccessMsg] = useState(null);
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const trimmed = code.trim();
-    if (!trimmed) return;
-    setError(null);
-    setSuccessMsg(null);
-    const res = await onApply(trimmed);
-    if (res?.success) {
-      setCode("");
-      setSuccessMsg(res.message || "Referral code applied!");
-    } else {
-      setError(res?.serverError || res?.message || "Failed to apply referral code");
-    }
-  };
-  return /* @__PURE__ */ jsxs("div", { className: "mt-2 pt-2 border-t border-gray-200/70", children: [
-    /* @__PURE__ */ jsxs(
-      "button",
-      {
-        type: "button",
-        onClick: () => setIsOpen((prev) => !prev),
-        className: "w-full flex items-center justify-between text-[11px] font-semibold text-gray-700 hover:text-[#E65100] cursor-pointer py-0.5",
-        children: [
-          /* @__PURE__ */ jsx("span", { children: "\u{1F381} Have a friend's referral code?" }),
-          /* @__PURE__ */ jsx("span", { children: isOpen ? "\u25B4" : "\u25BE" })
-        ]
-      }
-    ),
-    isOpen && /* @__PURE__ */ jsxs("form", { onSubmit: handleSubmit, className: "mt-2 space-y-1.5", children: [
-      /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
-        /* @__PURE__ */ jsx(
-          "input",
-          {
-            type: "text",
-            value: code,
-            onChange: (e) => {
-              setCode(e.target.value.toUpperCase());
-              if (error) setError(null);
-              if (successMsg) setSuccessMsg(null);
-            },
-            placeholder: "ENTER REFERRAL CODE (E.G. REF-XXXXXX)",
-            className: "flex-1 px-3 py-1.5 border border-gray-300 rounded-lg text-xs uppercase font-semibold tracking-wider text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#E65100] bg-white"
-          }
-        ),
-        /* @__PURE__ */ jsx(
-          "button",
-          {
-            type: "submit",
-            disabled: isApplying || !code.trim(),
-            className: "px-3.5 py-1.5 rounded-lg bg-[#E65100] text-white text-xs font-bold hover:bg-[#cf4800] disabled:opacity-50 cursor-pointer shrink-0",
-            children: isApplying ? "..." : "APPLY"
-          }
-        )
-      ] }),
-      error && /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-red-600", children: error }),
-      successMsg && /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-emerald-700", children: successMsg })
-    ] })
-  ] });
 };
 
 // src/utils/loyaltyCodeMatch.ts
@@ -1505,7 +1494,7 @@ var FastCheckoutDrawer = ({
   const rawAdjustmentTotal = parseFloat(
     String(cart?.display_adjustment_total ?? "").replace(/[^0-9.]/g, "") || String(cart?.adjustment_total != null ? Number(cart.adjustment_total) / 100 : 0)
   ) || 0;
-  const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
+  const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
   const canStackMore = canStackMoreDiscounts(appliedDiscounts);
   const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
     couponCode,
@@ -2284,14 +2273,7 @@ var FastCheckoutDrawer = ({
                       }) })
                     ] })
                   ] })
-                ] }),
-                isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
-                  ReferralCodeBox,
-                  {
-                    onApply: applyReferral,
-                    isApplying: isApplyingReferral
-                  }
-                )
+                ] })
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-xl border border-gray-200/80 p-4 shadow-xs", children: [
                 /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between mb-3", children: [
@@ -2931,6 +2913,8 @@ var CartDrawer = ({
     monetaryValue,
     claims,
     referralEnabled,
+    checkoutCalculation,
+    isCalculating: isCalculatingLoyalty,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -2938,9 +2922,14 @@ var CartDrawer = ({
     removePoints,
     applyReferral
   } = useLoyalty({ autoFetch: Boolean(token) });
-  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState(100);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
-  const pointsConversionRate = availablePoints > 0 && monetaryValue > 0 ? monetaryValue / availablePoints : 0.877;
+  const pointsToRedeem = Number(
+    checkoutCalculation?.points_to_redeem ?? checkoutCalculation?.max_redeemable_points ?? 0
+  );
+  const loyaltyDiscountAmount = Number(checkoutCalculation?.discount_amount_inr ?? 0);
+  const currentlyAppliedPoints = Number(checkoutCalculation?.currently_applied_points ?? 0);
+  const currentlyAppliedDiscount = Number(checkoutCalculation?.currently_applied_discount_inr ?? 0);
+  const isEligibleToRedeem = Boolean(checkoutCalculation?.eligible) && pointsToRedeem > 0;
   const freeShippingThreshold = propThreshold ?? config?.freeShippingThreshold;
   const hasFreeShippingConfig = typeof freeShippingThreshold === "number" && freeShippingThreshold > 0;
   useEffect(() => {
@@ -3488,14 +3477,7 @@ var CartDrawer = ({
                     }) })
                   ] })
                 ] })
-              ] }),
-              isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
-                ReferralCodeBox,
-                {
-                  onApply: applyReferral,
-                  isApplying: isApplyingReferral
-                }
-              )
+              ] })
             ] }),
             isLoyaltyEnabled && items.length > 0 && token && availablePoints > 0 && /* @__PURE__ */ jsxs("div", { className: "my-2.5 p-3 bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-white border border-amber-200/80 rounded-xl shadow-xs", children: [
               /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
@@ -3523,37 +3505,58 @@ var CartDrawer = ({
               isLoyaltyOpen ? /* @__PURE__ */ jsxs("div", { className: "mt-2.5 pt-2 border-t border-amber-200/60 space-y-2.5", children: [
                 /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between text-[11px] text-gray-600", children: [
                   /* @__PURE__ */ jsxs("span", { children: [
-                    "Worth: ",
-                    /* @__PURE__ */ jsx("strong", { className: "text-gray-900", children: formatCurrency(monetaryValue) })
+                    "Balance: ",
+                    /* @__PURE__ */ jsxs("strong", { className: "text-gray-900", children: [
+                      availablePoints.toLocaleString(),
+                      " pts"
+                    ] }),
+                    " (",
+                    formatCurrency(monetaryValue),
+                    ")"
                   ] }),
-                  /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold", children: [
-                    "Saves ",
-                    formatCurrency(Math.min(availablePoints, Math.max(0, loyaltyPointsInput)) * pointsConversionRate)
-                  ] })
+                  currentlyAppliedPoints > 0 ? /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold", children: [
+                    "Applied: ",
+                    currentlyAppliedPoints.toLocaleString(),
+                    " pts (-",
+                    formatCurrency(currentlyAppliedDiscount),
+                    ")"
+                  ] }) : isEligibleToRedeem ? /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold", children: [
+                    "Max allowed: ",
+                    pointsToRedeem.toLocaleString(),
+                    " pts (-",
+                    formatCurrency(loyaltyDiscountAmount),
+                    ")"
+                  ] }) : null
                 ] }),
-                /* @__PURE__ */ jsxs("div", { className: "flex gap-1.5", children: [
-                  /* @__PURE__ */ jsx(
-                    "input",
-                    {
-                      type: "number",
-                      min: 100,
-                      max: availablePoints,
-                      step: 50,
-                      value: loyaltyPointsInput,
-                      onChange: (e) => setLoyaltyPointsInput(Math.min(availablePoints, Math.max(0, Number(e.target.value)))),
-                      className: "flex-1 px-3 py-1.5 border border-amber-300 rounded-lg text-xs font-semibold text-gray-900 bg-white focus:outline-none focus:ring-1 focus:ring-[#E65100]",
-                      placeholder: "Min 100 pts"
-                    }
-                  ),
-                  /* @__PURE__ */ jsx(
+                isCalculatingLoyalty && !checkoutCalculation ? /* @__PURE__ */ jsx("p", { className: "text-[11px] text-gray-500", children: "Calculating max redeemable points..." }) : currentlyAppliedPoints > 0 ? /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+                  /* @__PURE__ */ jsxs("span", { className: "text-[11px] font-semibold text-emerald-700", children: [
+                    currentlyAppliedPoints.toLocaleString(),
+                    " pts applied to this cart"
+                  ] }),
+                  cart?.id && /* @__PURE__ */ jsx(
                     "button",
                     {
                       type: "button",
-                      onClick: () => setLoyaltyPointsInput(availablePoints),
-                      className: "px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg text-[11px] font-bold text-[#E65100] hover:bg-orange-50 cursor-pointer shrink-0",
-                      children: "Max"
+                      onClick: async () => {
+                        await removePoints({ cart_id: String(cart.id) });
+                      },
+                      disabled: isRemovingLoyalty,
+                      className: "px-3 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer shrink-0",
+                      title: "Remove applied loyalty points from cart",
+                      children: isRemovingLoyalty ? "Removing..." : "Remove"
                     }
-                  ),
+                  )
+                ] }) : isEligibleToRedeem ? /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+                  /* @__PURE__ */ jsxs("span", { className: "text-[11px] text-gray-700", children: [
+                    "Redeem up to ",
+                    /* @__PURE__ */ jsxs("strong", { children: [
+                      pointsToRedeem.toLocaleString(),
+                      " pts"
+                    ] }),
+                    " (Save ",
+                    formatCurrency(loyaltyDiscountAmount),
+                    ")"
+                  ] }),
                   /* @__PURE__ */ jsx(
                     "button",
                     {
@@ -3564,51 +3567,16 @@ var CartDrawer = ({
                           return;
                         }
                         await applyPoints({
-                          cart_id: String(cart.id),
-                          points_to_use: loyaltyPointsInput
+                          cart_id: String(cart.id)
                         });
                       },
-                      disabled: isApplyingLoyalty || loyaltyPointsInput < 100 || loyaltyPointsInput > availablePoints,
+                      disabled: isApplyingLoyalty || isCalculatingLoyalty,
                       className: "px-3.5 py-1.5 text-white text-xs font-bold rounded-lg transition-opacity disabled:opacity-50 cursor-pointer shrink-0 shadow-xs bg-[#E65100] hover:bg-[#cf4800]",
-                      children: isApplyingLoyalty ? "Applying..." : "Apply"
-                    }
-                  ),
-                  cart?.id && /* @__PURE__ */ jsx(
-                    "button",
-                    {
-                      type: "button",
-                      onClick: async () => {
-                        await removePoints({ cart_id: String(cart.id) });
-                      },
-                      disabled: isRemovingLoyalty,
-                      className: "px-2.5 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 cursor-pointer shrink-0",
-                      title: "Remove applied loyalty points from cart",
-                      children: isRemovingLoyalty ? "Removing..." : "Remove"
+                      children: isApplyingLoyalty ? "Applying..." : `Apply ${pointsToRedeem.toLocaleString()} Pts`
                     }
                   )
-                ] }),
-                /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5 pt-0.5", children: [100, 250, 500, 1e3].filter((p) => p <= availablePoints).map((preset) => /* @__PURE__ */ jsxs(
-                  "button",
-                  {
-                    type: "button",
-                    onClick: () => setLoyaltyPointsInput(preset),
-                    className: `px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${loyaltyPointsInput === preset ? "bg-[#E65100] text-white border-[#E65100]" : "bg-white text-gray-700 border-amber-200 hover:border-amber-400"}`,
-                    children: [
-                      preset,
-                      " Pts (-",
-                      formatCurrency(preset * pointsConversionRate),
-                      ")"
-                    ]
-                  },
-                  preset
-                )) })
-              ] }) : /* @__PURE__ */ jsxs("p", { className: "mt-1 text-[11px] text-gray-500", children: [
-                "You have ",
-                availablePoints.toLocaleString(),
-                " points worth ",
-                formatCurrency(monetaryValue),
-                ". Click Redeem to apply points."
-              ] })
+                ] }) : /* @__PURE__ */ jsx("p", { className: "text-[11px] text-amber-800", children: checkoutCalculation?.reason || checkoutCalculation?.message || (checkoutCalculation?.allow_with_other_offers === false && (appliedDiscounts.length > 0 || rawPromoTotal > 0) ? "Points cannot be combined with applied coupons or rewards." : checkoutCalculation?.min_order_amount_required && rawItemTotal < Number(checkoutCalculation.min_order_amount_required) ? `Minimum order of ${formatCurrency(checkoutCalculation.min_order_amount_required)} required to redeem points.` : "Points redemption is not available for this cart.") })
+              ] }) : /* @__PURE__ */ jsx("p", { className: "mt-1 text-[11px] text-gray-500", children: currentlyAppliedPoints > 0 ? `${currentlyAppliedPoints.toLocaleString()} points applied (-${formatCurrency(currentlyAppliedDiscount)}).` : isEligibleToRedeem ? `Up to ${pointsToRedeem.toLocaleString()} points (${formatCurrency(loyaltyDiscountAmount)} off) can be applied.` : `You have ${availablePoints.toLocaleString()} points worth ${formatCurrency(monetaryValue)}.` })
             ] }),
             isLoyaltyEnabled && items.length > 0 && !token && /* @__PURE__ */ jsxs("div", { className: "my-2 p-2.5 bg-orange-50/50 border border-orange-200/50 rounded-xl flex items-center justify-between text-xs text-gray-600", children: [
               /* @__PURE__ */ jsxs("span", { className: "flex items-center gap-1.5", children: [
@@ -3651,6 +3619,13 @@ var CartDrawer = ({
                   ] }, c.code || c.id);
                 }) })
               ] }),
+              rawAdjustmentTotal > rawPromoTotal && /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-emerald-600 font-medium", children: [
+                /* @__PURE__ */ jsx("span", { children: rawPromoTotal > 0 ? "Points / Adjustment" : "Adjustment" }),
+                /* @__PURE__ */ jsxs("span", { children: [
+                  "\u2212 ",
+                  formatCurrency(rawPromoTotal > 0 ? rawAdjustmentTotal - rawPromoTotal : rawAdjustmentTotal)
+                ] })
+              ] }),
               /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-gray-600", children: [
                 /* @__PURE__ */ jsx("span", { children: "Tax" }),
                 /* @__PURE__ */ jsx("span", { children: cart?.display_tax_total ? formatCurrency(cart.display_tax_total) : rawTaxTotal > 0 ? formatCurrency(rawTaxTotal) : "\u2014" })
@@ -3664,7 +3639,7 @@ var CartDrawer = ({
                 /* @__PURE__ */ jsx("span", { style: { color: primaryColor }, children: cart?.display_total ? formatCurrency(cart.display_total) : formatCurrency(rawTotal) })
               ] }),
               (() => {
-                const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
+                const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
                 if (totalSavings > 0) {
                   return /* @__PURE__ */ jsxs("p", { className: "text-[12px] font-[var(--font-bold)] text-emerald-600 text-right mt-1", children: [
                     "You save ",
@@ -3767,6 +3742,7 @@ var inbuiltActions = {
   getLoyaltyProfile: getLoyaltyProfileAction,
   getLoyaltyRewards: getLoyaltyRewardsAction,
   getLoyaltyTransactions: getLoyaltyTransactionsAction,
+  calculateLoyaltyCheckout: calculateLoyaltyCheckoutAction,
   applyLoyaltyPoints: applyLoyaltyPointsAction,
   removeLoyaltyPoints: removeLoyaltyPointsAction,
   claimLoyaltyReward: claimLoyaltyRewardAction,
@@ -5470,10 +5446,10 @@ var CartPage = ({
     },
     items: {}
   };
-  const [isWide, setIsWide] = React7.useState(
+  const [isWide, setIsWide] = React6.useState(
     typeof window !== "undefined" ? window.innerWidth >= 768 : true
   );
-  React7.useEffect(() => {
+  React6.useEffect(() => {
     const handleResize = () => setIsWide(window.innerWidth >= 768);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -5501,7 +5477,7 @@ var CartPage = ({
     header ?? /* @__PURE__ */ jsx("h1", { style: s.heading, children: "Your Cart" }),
     /* @__PURE__ */ jsxs("div", { style: isWide ? s.layoutDesktop : s.layout, children: [
       /* @__PURE__ */ jsx("div", { style: s.items, children: lineItems.map(
-        (item) => renderItem ? /* @__PURE__ */ jsx(React7.Fragment, { children: renderItem(item) }, item.id) : /* @__PURE__ */ jsx(CartItem, { item }, item.id)
+        (item) => renderItem ? /* @__PURE__ */ jsx(React6.Fragment, { children: renderItem(item) }, item.id) : /* @__PURE__ */ jsx(CartItem, { item }, item.id)
       ) }),
       renderSummary ? renderSummary() : /* @__PURE__ */ jsx(
         CartSummary,
@@ -7460,6 +7436,8 @@ var CouponSection = () => {
     monetaryValue,
     claims,
     referralEnabled,
+    checkoutCalculation,
+    isCalculating: isCalculatingLoyalty,
     isApplying: isApplyingLoyalty,
     isRemoving: isRemovingLoyalty,
     isApplyingReferral,
@@ -7468,7 +7446,13 @@ var CouponSection = () => {
     applyReferral
   } = useLoyalty({ autoFetch: Boolean(token) });
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
-  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState(100);
+  const pointsToRedeem = Number(
+    checkoutCalculation?.points_to_redeem ?? checkoutCalculation?.max_redeemable_points ?? 0
+  );
+  const loyaltyDiscountAmount = Number(checkoutCalculation?.discount_amount_inr ?? 0);
+  const currentlyAppliedPoints = Number(checkoutCalculation?.currently_applied_points ?? 0);
+  const currentlyAppliedDiscount = Number(checkoutCalculation?.currently_applied_discount_inr ?? 0);
+  const isEligibleToRedeem = Boolean(checkoutCalculation?.eligible) && pointsToRedeem > 0;
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [errorMessage, setErrorMessage] = useState(null);
@@ -7840,14 +7824,7 @@ var CouponSection = () => {
               claim.id
             );
           }) })
-        ] }),
-        isLoyaltyEnabled && referralEnabled && token && /* @__PURE__ */ jsx(
-          ReferralCodeBox,
-          {
-            onApply: applyReferral,
-            isApplying: isApplyingReferral
-          }
-        )
+        ] })
       ] })
     ] }),
     isLoyaltyEnabled && availablePoints > 0 && /* @__PURE__ */ jsxs("div", { className: "mt-2", children: [
@@ -7872,7 +7849,7 @@ var CouponSection = () => {
         }
       ),
       isLoyaltyOpen && /* @__PURE__ */ jsxs("div", { className: "mt-3 flex flex-col gap-3 rounded-xl bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-white p-3.5 border border-amber-200/80 shadow-xs", children: [
-        /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between text-xs text-gray-700", children: [
+        /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between text-xs text-gray-700 flex-wrap gap-1", children: [
           /* @__PURE__ */ jsxs("span", { children: [
             "Available: ",
             /* @__PURE__ */ jsxs("strong", { children: [
@@ -7883,55 +7860,25 @@ var CouponSection = () => {
             /* @__PURE__ */ jsx("strong", { children: formatCurrency(monetaryValue) }),
             ")"
           ] }),
-          /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold text-[11px]", children: [
-            "Saves ",
-            formatCurrency(Math.min(availablePoints, Math.max(0, loyaltyPointsInput)) * (availablePoints > 0 && monetaryValue > 0 ? monetaryValue / availablePoints : 0.877))
-          ] })
+          currentlyAppliedPoints > 0 ? /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold text-[11px]", children: [
+            "Applied: ",
+            currentlyAppliedPoints.toLocaleString(),
+            " pts (-",
+            formatCurrency(currentlyAppliedDiscount),
+            ")"
+          ] }) : isEligibleToRedeem ? /* @__PURE__ */ jsxs("span", { className: "text-emerald-700 font-semibold text-[11px]", children: [
+            "Max allowed: ",
+            pointsToRedeem.toLocaleString(),
+            " pts (-",
+            formatCurrency(loyaltyDiscountAmount),
+            ")"
+          ] }) : null
         ] }),
-        /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
-          /* @__PURE__ */ jsx(
-            "input",
-            {
-              type: "number",
-              "aria-label": "Points to redeem",
-              value: loyaltyPointsInput,
-              onChange: (e) => setLoyaltyPointsInput(Math.min(availablePoints, Math.max(0, Number(e.target.value)))),
-              min: 100,
-              max: availablePoints,
-              step: 50,
-              placeholder: "Min 100 pts",
-              className: "border border-amber-300 rounded-lg px-3 py-2 text-[13px] text-gray-900 font-semibold outline-none flex-1 bg-white focus:border-[#E65100]"
-            }
-          ),
-          /* @__PURE__ */ jsx(
-            "button",
-            {
-              type: "button",
-              onClick: () => setLoyaltyPointsInput(availablePoints),
-              className: "px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-bold text-[#E65100] hover:bg-orange-50 cursor-pointer shrink-0",
-              children: "Max"
-            }
-          ),
-          /* @__PURE__ */ jsx(
-            "button",
-            {
-              type: "button",
-              onClick: async () => {
-                if (!cart?.id) {
-                  triggerToast.error("Cart not found");
-                  return;
-                }
-                await applyPoints({
-                  cart_id: String(cart.id),
-                  points_to_use: loyaltyPointsInput
-                });
-              },
-              disabled: isApplyingLoyalty || loyaltyPointsInput < 100 || loyaltyPointsInput > availablePoints,
-              className: "text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0 shadow-xs",
-              style: { background: "var(--core-primary, #E65100)" },
-              children: isApplyingLoyalty ? "APPLYING..." : "REDEEM"
-            }
-          ),
+        isCalculatingLoyalty && !checkoutCalculation ? /* @__PURE__ */ jsx("p", { className: "text-xs text-gray-500", children: "Calculating max redeemable points..." }) : currentlyAppliedPoints > 0 ? /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+          /* @__PURE__ */ jsxs("span", { className: "text-xs font-semibold text-emerald-700", children: [
+            currentlyAppliedPoints.toLocaleString(),
+            " pts applied to your cart"
+          ] }),
           cart?.id && /* @__PURE__ */ jsx(
             "button",
             {
@@ -7944,22 +7891,37 @@ var CouponSection = () => {
               children: isRemovingLoyalty ? "REMOVING..." : "REMOVE"
             }
           )
-        ] }),
-        /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-1.5 pt-0.5", children: [100, 250, 500, 1e3].filter((p) => p <= availablePoints).map((preset) => /* @__PURE__ */ jsxs(
-          "button",
-          {
-            type: "button",
-            onClick: () => setLoyaltyPointsInput(preset),
-            className: `px-2.5 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer ${loyaltyPointsInput === preset ? "bg-[#E65100] text-white border-[#E65100]" : "bg-white text-gray-700 border-amber-200 hover:border-amber-400"}`,
-            children: [
-              preset,
-              " Pts (-",
-              formatCurrency(preset * (availablePoints > 0 && monetaryValue > 0 ? monetaryValue / availablePoints : 0.877)),
-              ")"
-            ]
-          },
-          preset
-        )) })
+        ] }) : isEligibleToRedeem ? /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+          /* @__PURE__ */ jsxs("span", { className: "text-xs text-gray-700", children: [
+            "Apply max ",
+            /* @__PURE__ */ jsxs("strong", { children: [
+              pointsToRedeem.toLocaleString(),
+              " pts"
+            ] }),
+            " (Save ",
+            formatCurrency(loyaltyDiscountAmount),
+            ")"
+          ] }),
+          /* @__PURE__ */ jsx(
+            "button",
+            {
+              type: "button",
+              onClick: async () => {
+                if (!cart?.id) {
+                  triggerToast.error("Cart not found");
+                  return;
+                }
+                await applyPoints({
+                  cart_id: String(cart.id)
+                });
+              },
+              disabled: isApplyingLoyalty || isCalculatingLoyalty,
+              className: "text-white text-[12px] font-[var(--font-bold)] px-4 py-2 rounded-lg border-none cursor-pointer tracking-wide disabled:opacity-60 shrink-0 shadow-xs",
+              style: { background: "var(--core-primary, #E65100)" },
+              children: isApplyingLoyalty ? "APPLYING..." : `APPLY ${pointsToRedeem.toLocaleString()} PTS`
+            }
+          )
+        ] }) : /* @__PURE__ */ jsx("p", { className: "text-xs text-amber-800", children: checkoutCalculation?.reason || checkoutCalculation?.message || (checkoutCalculation?.allow_with_other_offers === false && appliedDiscounts.length > 0 ? "Points cannot be combined with applied coupons or rewards." : checkoutCalculation?.min_order_amount_required ? `Minimum order of ${formatCurrency(checkoutCalculation.min_order_amount_required)} required to redeem points.` : "Points redemption is not available for this cart.") })
       ] })
     ] })
   ] });
@@ -8304,7 +8266,7 @@ var ViewCart = ({ enableFastCheckout = false }) => {
                   const rawPromoTotal = parseFloat(
                     String(display_promo_total || "").replace(/[^0-9.]/g, "") || String((cart?.promo_total ?? 0) > 1e4 ? (cart?.promo_total ?? 0) / 100 : cart?.promo_total ?? 0)
                   ) || 0;
-                  const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
+                  const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
                   if (totalSavings > 0) {
                     return /* @__PURE__ */ jsxs("p", { className: "text-[13px] font-[var(--font-bold)] text-[#00b300] mt-[6px] text-right", children: [
                       "You save ",

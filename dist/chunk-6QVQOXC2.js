@@ -147,6 +147,27 @@ var getLoyaltyTransactionsAction = async (params = {}, options = {}) => {
     };
   }
 };
+var calculateLoyaltyCheckoutAction = async (payload, options = {}) => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+  try {
+    const headers = await buildHeaders3(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/calculate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        cart_id: payload.cart_id
+      }),
+      cache: "no-store"
+    });
+    const data = await wrapJsonResponse(res, "Failed to calculate loyalty points");
+    return data || { success: false, serverError: "Failed to calculate loyalty points" };
+  } catch (err) {
+    return { success: false, serverError: err?.message || "Failed to calculate loyalty points" };
+  }
+};
 var applyLoyaltyPointsAction = async (payload, options = {}) => {
   const apiBaseUrl = getApiBaseUrl(options);
   if (!apiBaseUrl) {
@@ -154,13 +175,16 @@ var applyLoyaltyPointsAction = async (payload, options = {}) => {
   }
   try {
     const headers = await buildHeaders3(options);
+    const bodyPayload = {
+      cart_id: payload.cart_id
+    };
+    if (payload.points_to_use !== void 0 && payload.points_to_use !== null) {
+      bodyPayload.points_to_use = Number(payload.points_to_use);
+    }
     const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/apply`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        cart_id: payload.cart_id,
-        points_to_use: Number(payload.points_to_use)
-      }),
+      body: JSON.stringify(bodyPayload),
       cache: "no-store"
     });
     const data = await wrapJsonResponse(res, "Failed to apply loyalty points");
@@ -258,6 +282,6 @@ var applyLoyaltyReferralAction = async (payload, options = {}) => {
   }
 };
 
-export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction };
-//# sourceMappingURL=chunk-CU3ALFLE.js.map
-//# sourceMappingURL=chunk-CU3ALFLE.js.map
+export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, calculateLoyaltyCheckoutAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction };
+//# sourceMappingURL=chunk-6QVQOXC2.js.map
+//# sourceMappingURL=chunk-6QVQOXC2.js.map

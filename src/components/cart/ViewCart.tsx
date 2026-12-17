@@ -475,9 +475,7 @@ export const ViewCart: React.FC<ViewCartProps> = ({ enableFastCheckout = false }
                         String(display_promo_total || "").replace(/[^0-9.]/g, "") ||
                         String(((cart as any)?.promo_total ?? 0) > 10000 ? ((cart as any)?.promo_total ?? 0) / 100 : ((cart as any)?.promo_total ?? 0)),
                       ) || 0;
-                      const totalSavings = rawAdjustmentTotal > 0
-                        ? rawAdjustmentTotal
-                        : rawPromoTotal;
+                      const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
 
                       if (totalSavings > 0) {
                         return (

@@ -21,6 +21,8 @@ import type {
   LoyaltyTransactionsResponse,
   ApplyLoyaltyPointsPayload,
   ApplyLoyaltyPointsResponse,
+  CalculateLoyaltyCheckoutPayload,
+  CalculateLoyaltyCheckoutResponse,
   RemoveLoyaltyPointsPayload,
   RemoveLoyaltyPointsResponse,
   ClaimLoyaltyRewardPayload,
@@ -151,10 +153,43 @@ export const getLoyaltyTransactionsAction = async (
 };
 
 /**
+ * Calculate max redeemable loyalty points for checkout cart.
+ *
+ * POST {API_BASE_URL}/api/loyalty/checkout/calculate
+ * Body: { cart_id: string }
+ */
+export const calculateLoyaltyCheckoutAction = async (
+  payload: CalculateLoyaltyCheckoutPayload,
+  options: RequestOptions = {},
+): Promise<CalculateLoyaltyCheckoutResponse> => {
+  const apiBaseUrl = getApiBaseUrl(options);
+  if (!apiBaseUrl) {
+    return { success: false, serverError: "API base URL is not configured" };
+  }
+
+  try {
+    const headers = await buildHeaders(options);
+    const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/calculate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        cart_id: payload.cart_id,
+      }),
+      cache: "no-store",
+    });
+
+    const data = await wrapJsonResponse(res, "Failed to calculate loyalty points");
+    return data || { success: false, serverError: "Failed to calculate loyalty points" };
+  } catch (err: any) {
+    return { success: false, serverError: err?.message || "Failed to calculate loyalty points" };
+  }
+};
+
+/**
  * Apply loyalty points to checkout cart for order discount.
  *
  * POST {API_BASE_URL}/api/loyalty/checkout/apply
- * Body: { cart_id: string, points_to_use: number }
+ * Body: { cart_id: string, points_to_use?: number }
  */
 export const applyLoyaltyPointsAction = async (
   payload: ApplyLoyaltyPointsPayload,
@@ -167,13 +202,17 @@ export const applyLoyaltyPointsAction = async (
 
   try {
     const headers = await buildHeaders(options);
+    const bodyPayload: Record<string, any> = {
+      cart_id: payload.cart_id,
+    };
+    if (payload.points_to_use !== undefined && payload.points_to_use !== null) {
+      bodyPayload.points_to_use = Number(payload.points_to_use);
+    }
+
     const res = await fetch(`${apiBaseUrl}/api/loyalty/checkout/apply`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        cart_id: payload.cart_id,
-        points_to_use: Number(payload.points_to_use),
-      }),
+      body: JSON.stringify(bodyPayload),
       cache: "no-store",
     });
 

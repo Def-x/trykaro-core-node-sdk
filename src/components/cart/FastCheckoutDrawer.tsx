@@ -7,7 +7,6 @@ import { useCore } from "../../context/CoreProvider";
 import { usePaymentGateway } from "../../hooks/usePaymentGateway";
 import { useCurrencyFormat } from "../../hooks/useCurrencyFormat";
 import { useLoyalty } from "../../hooks/useLoyalty";
-import { ReferralCodeBox } from "./ReferralCodeBox";
 import {
   canStackMoreDiscounts,
   filterDiscountsAndClaims,
@@ -300,7 +299,7 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
       String(cart?.adjustment_total != null ? Number(cart.adjustment_total) / 100 : 0),
   ) || 0;
 
-  const totalSavings = rawAdjustmentTotal > 0 ? rawAdjustmentTotal : rawPromoTotal;
+  const totalSavings = Math.max(rawAdjustmentTotal, rawPromoTotal);
 
   const canStackMore = canStackMoreDiscounts(appliedDiscounts);
   const { filteredDiscounts, filteredClaims } = filterDiscountsAndClaims(
@@ -1215,13 +1214,6 @@ export const FastCheckoutDrawer: React.FC<FastCheckoutDrawerProps> = ({
                   </div>
                 )}
               </>
-            )}
-
-            {isLoyaltyEnabled && referralEnabled && token && (
-              <ReferralCodeBox
-                onApply={applyReferral}
-                isApplying={isApplyingReferral}
-              />
             )}
           </div>
 

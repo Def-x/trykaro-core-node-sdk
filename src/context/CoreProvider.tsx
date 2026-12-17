@@ -114,6 +114,7 @@ const inbuiltActions: Record<string, any> = {
   getLoyaltyProfile: (loyaltyActions as any).getLoyaltyProfileAction,
   getLoyaltyRewards: (loyaltyActions as any).getLoyaltyRewardsAction,
   getLoyaltyTransactions: (loyaltyActions as any).getLoyaltyTransactionsAction,
+  calculateLoyaltyCheckout: (loyaltyActions as any).calculateLoyaltyCheckoutAction,
   applyLoyaltyPoints: (loyaltyActions as any).applyLoyaltyPointsAction,
   removeLoyaltyPoints: (loyaltyActions as any).removeLoyaltyPointsAction,
   claimLoyaltyReward: (loyaltyActions as any).claimLoyaltyRewardAction,

@@ -6,6 +6,7 @@ import {
   getLoyaltyProfileAction,
   getLoyaltyRewardsAction,
   getLoyaltyTransactionsAction,
+  calculateLoyaltyCheckoutAction,
   applyLoyaltyPointsAction,
   removeLoyaltyPointsAction,
   claimLoyaltyRewardAction,
@@ -19,6 +20,8 @@ import type {
   LoyaltyRewardsResponse,
   LoyaltyTransaction,
   LoyaltyClaimItem,
+  LoyaltyCheckoutCalculation,
+  CalculateLoyaltyCheckoutResponse,
   ApplyLoyaltyPointsPayload,
   ApplyLoyaltyPointsResponse,
   RemoveLoyaltyPointsResponse,
@@ -145,6 +148,8 @@ export interface UseLoyaltyReturn {
   isRewardsLoading: boolean;
   isClaimsLoading: boolean;
   isTransactionsLoading: boolean;
+  checkoutCalculation: LoyaltyCheckoutCalculation | null;
+  isCalculating: boolean;
   isApplying: boolean;
   isRemoving: boolean;
   isClaiming: boolean;
@@ -155,8 +160,9 @@ export interface UseLoyaltyReturn {
   refetchRewards: () => Promise<void>;
   refetchClaims: () => Promise<void>;
   refetchTransactions: (params?: { page?: number; per_page?: number }) => Promise<void>;
+  calculateCheckout: (payload?: { cart_id?: string | number }) => Promise<CalculateLoyaltyCheckoutResponse>;
   applyPoints: (
-    payload: { cart_id?: string | number; points_to_use: number },
+    payload?: { cart_id?: string | number; points_to_use?: number },
   ) => Promise<ApplyLoyaltyPointsResponse>;
   removePoints: (
     payload?: { cart_id?: string | number },
@@ -191,6 +197,8 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
   const [isRewardsLoading, setIsRewardsLoading] = useState<boolean>(false);
   const [isClaimsLoading, setIsClaimsLoading] = useState<boolean>(false);
   const [isTransactionsLoading, setIsTransactionsLoading] = useState<boolean>(false);
+  const [checkoutCalculation, setCheckoutCalculation] = useState<LoyaltyCheckoutCalculation | null>(null);
+  const [isCalculating, setIsCalculating] = useState<boolean>(false);
   const [isApplying, setIsApplying] = useState<boolean>(false);
   const [isRemoving, setIsRemoving] = useState<boolean>(false);
   const [isClaiming, setIsClaiming] = useState<boolean>(false);
@@ -362,14 +370,69 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     }
   }, [isLoyaltyEnabled, autoFetch, token, signedIn, fetchProfile, fetchRewards, fetchClaims, fetchTransactions]);
 
+  const calculateCheckout = useCallback(
+    async (
+      payload: { cart_id?: string | number } = {},
+    ): Promise<CalculateLoyaltyCheckoutResponse> => {
+      const targetCartId = payload?.cart_id || cart?.id;
+      if (!isLoyaltyEnabled || (!token && !signedIn) || !targetCartId) {
+        setCheckoutCalculation(null);
+        return { success: false };
+      }
+
+      setIsCalculating(true);
+      try {
+        const calcFn =
+          actions?.calculateLoyaltyCheckout || calculateLoyaltyCheckoutAction;
+        const res = await calcFn(
+          { cart_id: String(targetCartId) },
+          {
+            token,
+            config,
+            apiBaseUrl: config?.apiBaseUrl,
+            orgId: config?.storeId,
+          },
+        );
+
+        if (res?.calculation) {
+          setCheckoutCalculation({
+            ...res.calculation,
+            message: res.calculation.message ?? res.message,
+            reason: res.calculation.reason ?? res.reason,
+          });
+          return { success: true, ...res };
+        }
+        setCheckoutCalculation(null);
+        return res || { success: false };
+      } catch (err: any) {
+        console.warn("Failed to calculate loyalty checkout:", err);
+        return { success: false, serverError: err?.message };
+      } finally {
+        setIsCalculating(false);
+      }
+    },
+    [actions?.calculateLoyaltyCheckout, cart?.id, token, signedIn, config, isLoyaltyEnabled],
+  );
+
+  const cartItemsCount = (cart as any)?.item_count ?? (cart as any)?.line_items?.length ?? 0;
+  const cartTotal = (cart as any)?.total ?? (cart as any)?.subtotal ?? 0;
+
+  useEffect(() => {
+    if (isLoyaltyEnabled && autoFetch && (token || signedIn) && cart?.id) {
+      calculateCheckout({ cart_id: cart.id });
+    } else {
+      setCheckoutCalculation(null);
+    }
+  }, [isLoyaltyEnabled, autoFetch, token, signedIn, cart?.id, cartItemsCount, cartTotal, calculateCheckout]);
+
   const applyPoints = useCallback(
-    async ({
-      cart_id,
-      points_to_use,
-    }: {
-      cart_id?: string | number;
-      points_to_use: number;
-    }): Promise<ApplyLoyaltyPointsResponse> => {
+    async (
+      payload: {
+        cart_id?: string | number;
+        points_to_use?: number;
+      } = {},
+    ): Promise<ApplyLoyaltyPointsResponse> => {
+      const { cart_id, points_to_use } = payload;
       if (!isLoyaltyEnabled) {
         const errMsg = "Loyalty rewards program is not active for this store";
         toast?.error?.(errMsg);
@@ -384,7 +447,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         return { success: false, serverError: errMsg };
       }
 
-      if (!points_to_use || points_to_use <= 0) {
+      if (points_to_use !== undefined && points_to_use !== null && points_to_use <= 0) {
         const errMsg = "Please enter a valid amount of points to redeem";
         toast?.error?.(errMsg);
         return { success: false, serverError: errMsg };
@@ -394,11 +457,15 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
       try {
         const applyFn =
           actions?.applyLoyaltyPoints || applyLoyaltyPointsAction;
+        const applyPayload: ApplyLoyaltyPointsPayload = {
+          cart_id: String(targetCartId),
+        };
+        if (points_to_use !== undefined && points_to_use !== null) {
+          applyPayload.points_to_use = Number(points_to_use);
+        }
+
         const res = await applyFn(
-          {
-            cart_id: String(targetCartId),
-            points_to_use: Number(points_to_use),
-          },
+          applyPayload,
           {
             token,
             config,
@@ -425,8 +492,12 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
           } catch {}
         }
 
+        const appliedPoints = Number(
+          res?.points_applied ?? res?.points_to_use ?? points_to_use ?? 0,
+        );
         toast?.success?.(
-          `Successfully applied ${points_to_use} points to your cart!`,
+          res?.message ||
+            `Successfully applied ${appliedPoints} points to your cart!`,
         );
 
         // Optimistically update loyalty balance
@@ -435,30 +506,29 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
             ? customer.monetary_value_inr / customer.available_points
             : 0.877;
 
-        setCustomer((prev) =>
-          prev
-            ? {
-                ...prev,
-                available_points: Math.max(
-                  0,
-                  prev.available_points - Number(points_to_use),
-                ),
-                total_redeemed:
-                  (prev.total_redeemed || 0) + Number(points_to_use),
-                monetary_value_inr: Math.max(
-                  0,
-                  Math.round(
-                    (prev.available_points - Number(points_to_use)) * convRate * 100,
-                  ) / 100,
-                ),
-              }
-            : null,
-        );
+        setCustomer((prev) => {
+          if (!prev) return null;
+          const nextAvailable =
+            typeof res?.remaining_points === "number"
+              ? Math.max(0, res.remaining_points)
+              : Math.max(0, prev.available_points - appliedPoints);
+          return {
+            ...prev,
+            available_points: nextAvailable,
+            total_redeemed: (prev.total_redeemed || 0) + appliedPoints,
+            monetary_value_inr: Math.max(
+              0,
+              Math.round(nextAvailable * convRate * 100) / 100,
+            ),
+          };
+        });
+
+        await calculateCheckout({ cart_id: targetCartId });
 
         return {
           success: true,
           cart_id: String(targetCartId),
-          points_to_use,
+          points_to_use: appliedPoints,
           ...res,
         };
       } catch (err: any) {
@@ -472,7 +542,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         setIsApplying(false);
       }
     },
-    [cart?.id, actions, token, config, setCart, toast, customer, isLoyaltyEnabled],
+    [cart?.id, actions, token, config, setCart, toast, customer, isLoyaltyEnabled, calculateCheckout],
   );
 
   const removePoints = useCallback(
@@ -519,6 +589,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
 
         toast?.success?.("Loyalty points removed from your cart");
         await fetchProfile();
+        await calculateCheckout({ cart_id: targetCartId });
         return {
           success: true,
           cart_id: String(targetCartId),
@@ -532,7 +603,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
         setIsRemoving(false);
       }
     },
-    [cart?.id, actions, token, config, setCart, toast, fetchProfile],
+    [cart?.id, actions, token, config, setCart, toast, fetchProfile, calculateCheckout],
   );
 
   const claimReward = useCallback(
@@ -726,6 +797,8 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     isRewardsLoading,
     isClaimsLoading,
     isTransactionsLoading,
+    checkoutCalculation,
+    isCalculating,
     isApplying,
     isRemoving,
     isClaiming,
@@ -736,6 +809,7 @@ export const useLoyalty = (options: UseLoyaltyOptions = {}): UseLoyaltyReturn =>
     refetchRewards: fetchRewards,
     refetchClaims: fetchClaims,
     refetchTransactions: fetchTransactions,
+    calculateCheckout,
     applyPoints,
     removePoints,
     claimReward,

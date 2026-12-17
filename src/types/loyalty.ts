@@ -81,9 +81,49 @@ export interface LoyaltyRewardsResponse {
   [key: string]: any;
 }
 
+export interface LoyaltyCheckoutCalculation {
+  eligible: boolean;
+  manual_points_allowed?: boolean;
+  available_points: number;
+  remaining_points_after_apply?: number;
+  min_floor_points?: number;
+  max_order_points_cap?: number;
+  max_redeemable_points?: number;
+  calculated_tier_points?: number;
+  max_cart_coverage_percent?: number;
+  redemption_limit_type?: string;
+  max_discount_amount_per_order?: number;
+  min_order_amount_required?: number;
+  max_allowable_discount_inr?: number;
+  allow_with_other_offers?: boolean;
+  allow_on_gift_cards?: boolean;
+  allow_partial_redemption?: boolean;
+  points_ratio?: number;
+  discount_amount_per_ratio?: number;
+  currency_per_point?: number;
+  currently_applied_points?: number;
+  currently_applied_discount_inr?: number;
+  points_to_redeem: number;
+  discount_amount_inr: number;
+  discount_amount_paisa?: number;
+  [key: string]: any;
+}
+
+export interface CalculateLoyaltyCheckoutPayload {
+  cart_id: string | number;
+}
+
+export interface CalculateLoyaltyCheckoutResponse {
+  success?: boolean;
+  calculation?: LoyaltyCheckoutCalculation | null;
+  serverError?: string;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface ApplyLoyaltyPointsPayload {
   cart_id: string | number;
-  points_to_use: number;
+  points_to_use?: number;
   region_id?: string | null;
 }
 
@@ -91,6 +131,14 @@ export interface ApplyLoyaltyPointsResponse {
   success?: boolean;
   cart_id?: string | number;
   points_to_use?: number;
+  points_applied?: number;
+  discount_applied_inr?: number;
+  discount_applied_paisa?: number;
+  remaining_points?: number;
+  cart_total_inr?: number;
+  cart_total_paisa?: number;
+  cart_adjustment_inr?: number;
+  cart_adjustment_paisa?: number;
   discount_amount?: number;
   cart?: any;
   serverError?: string;

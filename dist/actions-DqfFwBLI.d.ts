@@ -1,4 +1,4 @@
-import { e as RequestOptions } from './storefrontActions-XOXt1WzN.js';
+import { e as RequestOptions } from './storefrontActions-Cfw1coBn.js';
 
 /**
  * Safely retrieve an environment variable in any environment (Node, Next.js, Vite, browser)
@@ -186,15 +186,60 @@ interface LoyaltyRewardsResponse {
     message?: string;
     [key: string]: any;
 }
+interface LoyaltyCheckoutCalculation {
+    eligible: boolean;
+    manual_points_allowed?: boolean;
+    available_points: number;
+    remaining_points_after_apply?: number;
+    min_floor_points?: number;
+    max_order_points_cap?: number;
+    max_redeemable_points?: number;
+    calculated_tier_points?: number;
+    max_cart_coverage_percent?: number;
+    redemption_limit_type?: string;
+    max_discount_amount_per_order?: number;
+    min_order_amount_required?: number;
+    max_allowable_discount_inr?: number;
+    allow_with_other_offers?: boolean;
+    allow_on_gift_cards?: boolean;
+    allow_partial_redemption?: boolean;
+    points_ratio?: number;
+    discount_amount_per_ratio?: number;
+    currency_per_point?: number;
+    currently_applied_points?: number;
+    currently_applied_discount_inr?: number;
+    points_to_redeem: number;
+    discount_amount_inr: number;
+    discount_amount_paisa?: number;
+    [key: string]: any;
+}
+interface CalculateLoyaltyCheckoutPayload {
+    cart_id: string | number;
+}
+interface CalculateLoyaltyCheckoutResponse {
+    success?: boolean;
+    calculation?: LoyaltyCheckoutCalculation | null;
+    serverError?: string;
+    message?: string;
+    [key: string]: any;
+}
 interface ApplyLoyaltyPointsPayload {
     cart_id: string | number;
-    points_to_use: number;
+    points_to_use?: number;
     region_id?: string | null;
 }
 interface ApplyLoyaltyPointsResponse {
     success?: boolean;
     cart_id?: string | number;
     points_to_use?: number;
+    points_applied?: number;
+    discount_applied_inr?: number;
+    discount_applied_paisa?: number;
+    remaining_points?: number;
+    cart_total_inr?: number;
+    cart_total_paisa?: number;
+    cart_adjustment_inr?: number;
+    cart_adjustment_paisa?: number;
     discount_amount?: number;
     cart?: any;
     serverError?: string;
@@ -374,10 +419,17 @@ declare const getLoyaltyTransactionsAction: (params?: {
     per_page?: number;
 }, options?: RequestOptions) => Promise<LoyaltyTransactionsResponse>;
 /**
+ * Calculate max redeemable loyalty points for checkout cart.
+ *
+ * POST {API_BASE_URL}/api/loyalty/checkout/calculate
+ * Body: { cart_id: string }
+ */
+declare const calculateLoyaltyCheckoutAction: (payload: CalculateLoyaltyCheckoutPayload, options?: RequestOptions) => Promise<CalculateLoyaltyCheckoutResponse>;
+/**
  * Apply loyalty points to checkout cart for order discount.
  *
  * POST {API_BASE_URL}/api/loyalty/checkout/apply
- * Body: { cart_id: string, points_to_use: number }
+ * Body: { cart_id: string, points_to_use?: number }
  */
 declare const applyLoyaltyPointsAction: (payload: ApplyLoyaltyPointsPayload, options?: RequestOptions) => Promise<ApplyLoyaltyPointsResponse>;
 /**
@@ -408,4 +460,4 @@ declare const getLoyaltyClaimsAction: (options?: RequestOptions) => Promise<Loya
  */
 declare const applyLoyaltyReferralAction: (payload: ApplyLoyaltyReferralPayload, options?: RequestOptions) => Promise<ApplyLoyaltyReferralResponse>;
 
-export { type ApplyLoyaltyPointsResponse as A, getLoyaltyRewardsAction as B, type ClaimLoyaltyRewardResponse as C, getLoyaltyTransactionsAction as D, getOrganizationId as E, getServerToken as F, type GetLoyaltyTransactionsParams as G, getStorefrontGlobalConfig as H, removeDiscountById as I, removeLoyaltyPointsAction as J, revalidateCacheTag as K, type LoyaltyProfileResponse as L, type RemoveLoyaltyPointsResponse as R, type LoyaltyCustomer as a, type LoyaltyRewardItem as b, type LoyaltyClaimItem as c, type LoyaltyTransaction as d, type ApplyLoyaltyReferralResponse as e, type ApplyLoyaltyPointsPayload as f, type ApplyLoyaltyReferralPayload as g, type ClaimLoyaltyRewardPayload as h, type LoyaltyActivityItem as i, type LoyaltyClaimsResponse as j, type LoyaltyEarnMethod as k, type LoyaltyExpiringBatch as l, type LoyaltyRewardsResponse as m, type LoyaltyTransactionMetadata as n, type LoyaltyTransactionsResponse as o, type RemoveLoyaltyPointsPayload as p, applyDiscount as q, applyLoyaltyPointsAction as r, applyLoyaltyReferralAction as s, buildHeaders as t, claimLoyaltyRewardAction as u, configureStorefront as v, getApiBaseUrl as w, getEnv as x, getLoyaltyClaimsAction as y, getLoyaltyProfileAction as z };
+export { type ApplyLoyaltyPointsResponse as A, getApiBaseUrl as B, type CalculateLoyaltyCheckoutResponse as C, getEnv as D, getLoyaltyClaimsAction as E, getLoyaltyProfileAction as F, type GetLoyaltyTransactionsParams as G, getLoyaltyRewardsAction as H, getLoyaltyTransactionsAction as I, getOrganizationId as J, getServerToken as K, type LoyaltyProfileResponse as L, getStorefrontGlobalConfig as M, removeDiscountById as N, removeLoyaltyPointsAction as O, revalidateCacheTag as P, type RemoveLoyaltyPointsResponse as R, type LoyaltyCustomer as a, type LoyaltyRewardItem as b, type LoyaltyClaimItem as c, type LoyaltyTransaction as d, type LoyaltyCheckoutCalculation as e, type ClaimLoyaltyRewardResponse as f, type ApplyLoyaltyReferralResponse as g, type ApplyLoyaltyPointsPayload as h, type ApplyLoyaltyReferralPayload as i, type CalculateLoyaltyCheckoutPayload as j, type ClaimLoyaltyRewardPayload as k, type LoyaltyActivityItem as l, type LoyaltyClaimsResponse as m, type LoyaltyEarnMethod as n, type LoyaltyExpiringBatch as o, type LoyaltyRewardsResponse as p, type LoyaltyTransactionMetadata as q, type LoyaltyTransactionsResponse as r, type RemoveLoyaltyPointsPayload as s, applyDiscount as t, applyLoyaltyPointsAction as u, applyLoyaltyReferralAction as v, buildHeaders as w, calculateLoyaltyCheckoutAction as x, claimLoyaltyRewardAction as y, configureStorefront as z };

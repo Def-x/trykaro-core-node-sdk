@@ -160,10 +160,15 @@ interface StorefrontActions {
         per_page?: number;
         [key: string]: any;
     }, options?: RequestOptions) => Promise<any>;
+    /** Calculate max redeemable loyalty points for a cart. */
+    calculateLoyaltyCheckout?: (payload: {
+        cart_id: string;
+        [key: string]: any;
+    }, options?: RequestOptions) => Promise<any>;
     /** Apply loyalty points to checkout cart. */
     applyLoyaltyPoints?: (payload: {
         cart_id: string;
-        points_to_use: number;
+        points_to_use?: number;
         [key: string]: any;
     }, options?: RequestOptions) => Promise<any>;
     /** Remove applied loyalty points from checkout cart. */

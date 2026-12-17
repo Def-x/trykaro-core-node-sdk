@@ -136,8 +136,10 @@ export interface StorefrontActions {
   getLoyaltyRewards?: (options?: RequestOptions) => Promise<any>;
   /** Fetch customer's loyalty ledger transactions with pagination. */
   getLoyaltyTransactions?: (params?: { page?: number; per_page?: number; [key: string]: any }, options?: RequestOptions) => Promise<any>;
+  /** Calculate max redeemable loyalty points for a cart. */
+  calculateLoyaltyCheckout?: (payload: { cart_id: string; [key: string]: any }, options?: RequestOptions) => Promise<any>;
   /** Apply loyalty points to checkout cart. */
-  applyLoyaltyPoints?: (payload: { cart_id: string; points_to_use: number; [key: string]: any }, options?: RequestOptions) => Promise<any>;
+  applyLoyaltyPoints?: (payload: { cart_id: string; points_to_use?: number; [key: string]: any }, options?: RequestOptions) => Promise<any>;
   /** Remove applied loyalty points from checkout cart. */
   removeLoyaltyPoints?: (payload: { cart_id: string; [key: string]: any }, options?: RequestOptions) => Promise<any>;
   /** Claim a loyalty reward by reward ID. */
