@@ -1,7 +1,7 @@
-import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, calculateLoyaltyCheckoutAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-6QVQOXC2.js';
-export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, calculateLoyaltyCheckoutAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-6QVQOXC2.js';
-import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-KUPM7C2N.js';
-export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-KUPM7C2N.js';
+import { getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyClaimsAction, getLoyaltyTransactionsAction, calculateLoyaltyCheckoutAction, applyLoyaltyPointsAction, removeLoyaltyPointsAction, claimLoyaltyRewardAction, applyLoyaltyReferralAction, removeDiscountById } from './chunk-3I4N6ZBH.js';
+export { applyDiscount, applyLoyaltyPointsAction, applyLoyaltyReferralAction, calculateLoyaltyCheckoutAction, claimLoyaltyRewardAction, getLoyaltyClaimsAction, getLoyaltyProfileAction, getLoyaltyRewardsAction, getLoyaltyTransactionsAction, removeDiscountById, removeLoyaltyPointsAction } from './chunk-3I4N6ZBH.js';
+import { configureStorefront, trackDiscountEventAction, removeDiscountAction, applyDiscountAction, getAvailableDiscountsAction, getOrderInvoiceAction, getOrderByIdAction, getOrdersAction, updateUserAction, getUserAction, deleteAddressAction, updateAddressAction, createAddressAction, getAddressesAction, createStripePaymentIntentAction, updatePhonePePaymentAction, createPhonePeOrderAction, updateCartPaymentAction, createCartPaymentAction, updateRazorpayPaymentAction, createRazorpayOrderAction, deleteLineItemAction, updateLineItemAction, createLineItemAction, updateCartIdLineItemsAction, updateCartAction, createCartAction, getCartByIdAction, getCartAction, getRegionsAction, loginUser, signUpUser, verifyOtp, getCurrentUserLikedProductsAction, validateCartTotal } from './chunk-LJY65K2I.js';
+export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp } from './chunk-LJY65K2I.js';
 import { getPaymentGateway } from './chunk-UG7KTLQ5.js';
 import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo, trackPurchase, trackPaymentFailed, trackAddToCart, trackCustomEvent, buildItem } from './chunk-O76ELHLQ.js';
 export { buildItem, buildMeta, clearEcommerce, initGtmConfig, pushToDataLayer, trackAddPaymentInfo, trackAddShippingInfo, trackAddToCart, trackApplyCoupon, trackBeginCheckout, trackCustomEvent, trackPageView, trackPaymentFailed, trackPurchase, trackSearch, trackViewItem } from './chunk-O76ELHLQ.js';
@@ -7929,12 +7929,17 @@ var CouponSection = () => {
 var CouponSection_default = CouponSection;
 var ViewCart = ({ enableFastCheckout = false }) => {
   const [discountOpen, setDiscountOpen] = useState(false);
-  const [isPaymentRedirecting, setIsPaymentRedirecting] = useState(false);
+  const [isPaymentRedirecting, setIsPaymentRedirecting] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const p = new URLSearchParams(window.location.search);
+    return (p.get("payment") || p.get("payment_status")) === "success";
+  });
+  const paymentReturnHandledRef = useRef(false);
   const [fastCheckoutOpen, setFastCheckoutOpen] = useState(false);
   const { cart, cartItems } = useAddToCart();
   const { isCartLoading } = useCart();
   const { formatCurrency } = useCurrencyFormat();
-  const { actions, auth, config, toast } = useCore();
+  const { actions, auth, config, toast, router, setCart } = useCore();
   const token = auth?.token ?? auth?.access_token ?? null;
   const {
     line_items: cartItem = cartItems,
@@ -7986,20 +7991,100 @@ var ViewCart = ({ enableFastCheckout = false }) => {
     prevDiscountIdRef.current = activeDiscountId;
   }, [activeDiscountId, items?.length, toast]);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || paymentReturnHandledRef.current) return;
     const params = new URLSearchParams(window.location.search);
-    const status = params.get("payment_status");
+    const status = params.get("payment") || params.get("payment_status");
     if (!status) return;
+    paymentReturnHandledRef.current = true;
     if (status === "cancelled") {
       toast?.info?.("Payment was cancelled. You can try again anytime.");
-    } else if (status === "failed") {
-      toast?.error?.("Payment failed. Please try again.");
+      params.delete("payment");
+      params.delete("payment_status");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+      return;
     }
-    params.delete("payment_status");
-    const nextSearch = params.toString();
-    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
-    window.history.replaceState({}, "", nextUrl);
-  }, [toast]);
+    if (status === "failed") {
+      toast?.error?.("Payment failed. Please try again.");
+      params.delete("payment");
+      params.delete("payment_status");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+      return;
+    }
+    if (status !== "success") return;
+    const urlOrderId = params.get("order_id");
+    const targetCartId = params.get("cart_id") || cart?.id || localStorage.getItem("cartid") || null;
+    if (urlOrderId) {
+      localStorage.removeItem("cartid");
+      setCart?.(null);
+      toast?.success?.("Payment verified! Redirecting to your order...");
+      const targetUrl = `/account/orders/${urlOrderId}`;
+      if (router?.replace) {
+        router.replace(targetUrl);
+      } else {
+        window.location.replace(targetUrl);
+      }
+      return;
+    }
+    if (!targetCartId || !actions?.getCartById) {
+      if (router?.replace) {
+        router.replace("/account/orders");
+      } else {
+        window.location.replace("/account/orders");
+      }
+      return;
+    }
+    let cancelled = false;
+    let completed = false;
+    setIsPaymentRedirecting(true);
+    const resolveOrderRedirect = async () => {
+      try {
+        const regionId = config?.regionId ?? null;
+        const activeToken = token || localStorage.getItem("access_token") || localStorage.getItem("token") || null;
+        let cartRes = await actions.getCartById(String(targetCartId), regionId, { token: activeToken });
+        let orderId = cartRes?.order_id || cartRes?.order?.id || cartRes?.data?.order_id || cartRes?.cart?.order_id;
+        if (!orderId) {
+          await new Promise((r) => setTimeout(r, 400));
+          if (cancelled) return;
+          cartRes = await actions.getCartById(String(targetCartId), regionId, { token: activeToken });
+          orderId = cartRes?.order_id || cartRes?.order?.id || cartRes?.data?.order_id || cartRes?.cart?.order_id;
+        }
+        if (cancelled) return;
+        completed = true;
+        localStorage.removeItem("cartid");
+        setCart?.(null);
+        const targetUrl = orderId ? `/account/orders/${orderId}` : "/account/orders";
+        if (orderId) {
+          toast?.success?.("Payment verified! Redirecting to your order...");
+        }
+        if (router?.replace) {
+          router.replace(targetUrl);
+        } else {
+          window.location.replace(targetUrl);
+        }
+      } catch (err) {
+        console.error("[ViewCart] Failed to resolve order from cart:", err);
+        if (!cancelled) {
+          completed = true;
+          if (router?.replace) {
+            router.replace("/account/orders");
+          } else {
+            window.location.replace("/account/orders");
+          }
+        }
+      }
+    };
+    resolveOrderRedirect();
+    return () => {
+      cancelled = true;
+      if (!completed) {
+        paymentReturnHandledRef.current = false;
+      }
+    };
+  }, [actions, cart?.id, config?.regionId, router, setCart, toast, token]);
   return /* @__PURE__ */ jsxs("div", { className: "mx-4 md:mx-[24px] my-[100px] flex justify-center", children: [
     isLoading || isPaymentRedirecting ? /* @__PURE__ */ jsxs("div", { className: "flex flex-col justify-center items-center w-full h-[400px] gap-4", children: [
       /* @__PURE__ */ jsx(
@@ -8009,7 +8094,10 @@ var ViewCart = ({ enableFastCheckout = false }) => {
           style: { borderColor: "var(--core-primary)" }
         }
       ),
-      isPaymentRedirecting && /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-gray-600 text-sm animate-pulse", children: "Redirecting to your order..." })
+      isPaymentRedirecting && /* @__PURE__ */ jsxs("div", { className: "text-center space-y-1", children: [
+        /* @__PURE__ */ jsx("p", { className: "font-[var(--font-semibold)] text-gray-800 text-base", children: "Processing Your Payment" }),
+        /* @__PURE__ */ jsx("p", { className: "font-[var(--font-medium)] text-gray-500 text-sm animate-pulse", children: "Verifying payment & opening your order details..." })
+      ] })
     ] }) : items.length === 0 ? /* @__PURE__ */ jsxs("div", { className: "flex flex-col items-center justify-center p-12 bg-gray-50/50 border border-gray-100 rounded-2xl min-h-[400px] gap-y-6 max-w-[600px] w-full mx-auto", children: [
       /* @__PURE__ */ jsx("div", { className: "p-4 bg-white rounded-full shadow-sm border border-gray-100", children: /* @__PURE__ */ jsxs(
         "svg",

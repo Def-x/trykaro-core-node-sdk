@@ -32,6 +32,7 @@ export interface RequestOptions {
   /** Optional framework adapter overrides for server token, router, etc. */
   adapter?: any;
   /** Optional payment redirect URLs forwarded on createCartPayment calls. */
+  origin?: string;
   success_url?: string;
   cancel_url?: string;
   failure_url?: string;

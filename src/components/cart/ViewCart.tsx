@@ -21,12 +21,17 @@ export interface ViewCartProps {
 
 export const ViewCart: React.FC<ViewCartProps> = ({ enableFastCheckout = false }) => {
   const [discountOpen, setDiscountOpen] = useState(false);
-  const [isPaymentRedirecting, setIsPaymentRedirecting] = useState(false);
+  const [isPaymentRedirecting, setIsPaymentRedirecting] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const p = new URLSearchParams(window.location.search);
+    return (p.get("payment") || p.get("payment_status")) === "success";
+  });
+  const paymentReturnHandledRef = useRef(false);
   const [fastCheckoutOpen, setFastCheckoutOpen] = useState(false);
   const { cart, cartItems } = useAddToCart();
   const { isCartLoading } = useCart();
   const { formatCurrency } = useCurrencyFormat();
-  const { actions, auth, config, toast } = useCore();
+  const { actions, auth, config, toast, router, setCart } = useCore();
 
   const token = auth?.token ?? auth?.access_token ?? null;
 
@@ -94,24 +99,131 @@ export const ViewCart: React.FC<ViewCartProps> = ({ enableFastCheckout = false }
     prevDiscountIdRef.current = activeDiscountId;
   }, [activeDiscountId, items?.length, toast]);
 
-  // Show feedback when redirected back from payment gateway with cancelled/failed status
+  // Handle payment gateway redirect callbacks (?payment=success|cancelled|failed or ?payment_status=...)
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || paymentReturnHandledRef.current) return;
     const params = new URLSearchParams(window.location.search);
-    const status = params.get("payment_status");
+    const status = params.get("payment") || params.get("payment_status");
     if (!status) return;
+
+    paymentReturnHandledRef.current = true;
 
     if (status === "cancelled") {
       toast?.info?.("Payment was cancelled. You can try again anytime.");
-    } else if (status === "failed") {
-      toast?.error?.("Payment failed. Please try again.");
+      params.delete("payment");
+      params.delete("payment_status");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+      return;
     }
 
-    params.delete("payment_status");
-    const nextSearch = params.toString();
-    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
-    window.history.replaceState({}, "", nextUrl);
-  }, [toast]);
+    if (status === "failed") {
+      toast?.error?.("Payment failed. Please try again.");
+      params.delete("payment");
+      params.delete("payment_status");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+      return;
+    }
+
+    if (status !== "success") return;
+
+    const urlOrderId = params.get("order_id");
+    const targetCartId =
+      params.get("cart_id") ||
+      cart?.id ||
+      localStorage.getItem("cartid") ||
+      null;
+
+    if (urlOrderId) {
+      localStorage.removeItem("cartid");
+      setCart?.(null);
+      toast?.success?.("Payment verified! Redirecting to your order...");
+      const targetUrl = `/account/orders/${urlOrderId}`;
+      if (router?.replace) {
+        router.replace(targetUrl);
+      } else {
+        window.location.replace(targetUrl);
+      }
+      return;
+    }
+
+    if (!targetCartId || !actions?.getCartById) {
+      if (router?.replace) {
+        router.replace("/account/orders");
+      } else {
+        window.location.replace("/account/orders");
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let completed = false;
+    setIsPaymentRedirecting(true);
+
+    const resolveOrderRedirect = async () => {
+      try {
+        const regionId = config?.regionId ?? null;
+        const activeToken =
+          token ||
+          localStorage.getItem("access_token") ||
+          localStorage.getItem("token") ||
+          null;
+        let cartRes = await actions.getCartById!(String(targetCartId), regionId, { token: activeToken });
+        let orderId =
+          cartRes?.order_id ||
+          cartRes?.order?.id ||
+          cartRes?.data?.order_id ||
+          cartRes?.cart?.order_id;
+
+        if (!orderId) {
+          await new Promise((r) => setTimeout(r, 400));
+          if (cancelled) return;
+          cartRes = await actions.getCartById!(String(targetCartId), regionId, { token: activeToken });
+          orderId =
+            cartRes?.order_id ||
+            cartRes?.order?.id ||
+            cartRes?.data?.order_id ||
+            cartRes?.cart?.order_id;
+        }
+
+        if (cancelled) return;
+        completed = true;
+        localStorage.removeItem("cartid");
+        setCart?.(null);
+
+        const targetUrl = orderId ? `/account/orders/${orderId}` : "/account/orders";
+        if (orderId) {
+          toast?.success?.("Payment verified! Redirecting to your order...");
+        }
+        if (router?.replace) {
+          router.replace(targetUrl);
+        } else {
+          window.location.replace(targetUrl);
+        }
+      } catch (err) {
+        console.error("[ViewCart] Failed to resolve order from cart:", err);
+        if (!cancelled) {
+          completed = true;
+          if (router?.replace) {
+            router.replace("/account/orders");
+          } else {
+            window.location.replace("/account/orders");
+          }
+        }
+      }
+    };
+
+    resolveOrderRedirect();
+    return () => {
+      cancelled = true;
+      if (!completed) {
+        paymentReturnHandledRef.current = false;
+      }
+    };
+  }, [actions, cart?.id, config?.regionId, router, setCart, toast, token]);
 
   return (
     <div className="mx-4 md:mx-[24px] my-[100px] flex justify-center">
@@ -122,9 +234,14 @@ export const ViewCart: React.FC<ViewCartProps> = ({ enableFastCheckout = false }
             style={{ borderColor: "var(--core-primary)" }}
           ></div>
           {isPaymentRedirecting && (
-            <p className="font-[var(--font-medium)] text-gray-600 text-sm animate-pulse">
-              Redirecting to your order...
-            </p>
+            <div className="text-center space-y-1">
+              <p className="font-[var(--font-semibold)] text-gray-800 text-base">
+                Processing Your Payment
+              </p>
+              <p className="font-[var(--font-medium)] text-gray-500 text-sm animate-pulse">
+                Verifying payment &amp; opening your order details...
+              </p>
+            </div>
           )}
         </div>
       ) : items.length === 0 ? (

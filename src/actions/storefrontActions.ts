@@ -190,11 +190,47 @@ export const deleteLineItemAction = async (lineItemId: string | number, options:
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
 
-const buildCartPaymentBody = (cartId: string, options: RequestOptions = {}) => {
-  const body: Record<string, any> = { cart_id: cartId };
-  if (options.success_url) body.success_url = options.success_url;
-  if (options.cancel_url) body.cancel_url = options.cancel_url;
-  if (options.failure_url) body.failure_url = options.failure_url;
+const resolveOrigin = async (options: RequestOptions = {}): Promise<string> => {
+  if (options.origin) return String(options.origin).replace(/\/+$/, "");
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
+  }
+  try {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const proto = h.get("x-forwarded-proto") || "https";
+    const host = h.get("x-forwarded-host") || h.get("host");
+    if (host) return `${proto}://${host}`;
+    const originHeader = h.get("origin");
+    if (originHeader) return originHeader.replace(/\/+$/, "");
+  } catch {
+    // Not inside a Next.js server request context
+  }
+  return (getEnv("NEXT_PUBLIC_SITE_URL") || getEnv("SITE_URL") || "").replace(/\/+$/, "");
+};
+
+const buildCartPaymentBody = async (cartId: string, options: RequestOptions = {}) => {
+  const origin = await resolveOrigin(options);
+  const encodedCartId = encodeURIComponent(String(cartId));
+  const returnPath =
+    typeof window !== "undefined" &&
+    (window.location?.pathname === "/checkout" || window.location?.pathname === "/cart")
+      ? window.location.pathname
+      : "/cart";
+  const body: Record<string, any> = {
+    cart_id: cartId,
+    success_url:
+      options.success_url ??
+      (origin
+        ? `${origin}${returnPath}?payment=success&cart_id=${encodedCartId}`
+        : `${returnPath}?payment=success&cart_id=${encodedCartId}`),
+    cancel_url:
+      options.cancel_url ??
+      (origin ? `${origin}${returnPath}?payment=cancelled` : `${returnPath}?payment=cancelled`),
+    failure_url:
+      options.failure_url ??
+      (origin ? `${origin}${returnPath}?payment=failed` : `${returnPath}?payment=failed`),
+  };
   return JSON.stringify(body);
 };
 
@@ -204,7 +240,7 @@ export const createRazorpayOrderAction = async (cartId: string, options: Request
     {
       method: "POST",
       headers: await buildHeaders({ ...options, requireAuth: true }),
-      body: buildCartPaymentBody(cartId, options),
+      body: await buildCartPaymentBody(cartId, options),
       cache: "no-store",
     },
     "Failed to create Razorpay order",
@@ -233,7 +269,7 @@ export const createCartPaymentAction = async (cartId: string, options: RequestOp
     {
       method: "POST",
       headers: await buildHeaders({ ...options, requireAuth: true }),
-      body: buildCartPaymentBody(cartId, options),
+      body: await buildCartPaymentBody(cartId, options),
       cache: "no-store",
     },
     "Failed to create cart payment",

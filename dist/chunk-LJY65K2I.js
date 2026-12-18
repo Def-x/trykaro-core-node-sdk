@@ -242,11 +242,33 @@ var deleteLineItemAction = async (lineItemId, options = {}) => {
     "Failed to delete line item"
   );
 };
-var buildCartPaymentBody = (cartId, options = {}) => {
-  const body = { cart_id: cartId };
-  if (options.success_url) body.success_url = options.success_url;
-  if (options.cancel_url) body.cancel_url = options.cancel_url;
-  if (options.failure_url) body.failure_url = options.failure_url;
+var resolveOrigin = async (options = {}) => {
+  if (options.origin) return String(options.origin).replace(/\/+$/, "");
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
+  }
+  try {
+    const { headers } = await import('next/headers');
+    const h = await headers();
+    const proto = h.get("x-forwarded-proto") || "https";
+    const host = h.get("x-forwarded-host") || h.get("host");
+    if (host) return `${proto}://${host}`;
+    const originHeader = h.get("origin");
+    if (originHeader) return originHeader.replace(/\/+$/, "");
+  } catch {
+  }
+  return (getEnv("NEXT_PUBLIC_SITE_URL") || getEnv("SITE_URL") || "").replace(/\/+$/, "");
+};
+var buildCartPaymentBody = async (cartId, options = {}) => {
+  const origin = await resolveOrigin(options);
+  const encodedCartId = encodeURIComponent(String(cartId));
+  const returnPath = typeof window !== "undefined" && (window.location?.pathname === "/checkout" || window.location?.pathname === "/cart") ? window.location.pathname : "/cart";
+  const body = {
+    cart_id: cartId,
+    success_url: options.success_url ?? (origin ? `${origin}${returnPath}?payment=success&cart_id=${encodedCartId}` : `${returnPath}?payment=success&cart_id=${encodedCartId}`),
+    cancel_url: options.cancel_url ?? (origin ? `${origin}${returnPath}?payment=cancelled` : `${returnPath}?payment=cancelled`),
+    failure_url: options.failure_url ?? (origin ? `${origin}${returnPath}?payment=failed` : `${returnPath}?payment=failed`)
+  };
   return JSON.stringify(body);
 };
 var createRazorpayOrderAction = async (cartId, options = {}) => requestJson(
@@ -254,7 +276,7 @@ var createRazorpayOrderAction = async (cartId, options = {}) => requestJson(
   {
     method: "POST",
     headers: await buildHeaders({ ...options, requireAuth: true }),
-    body: buildCartPaymentBody(cartId, options),
+    body: await buildCartPaymentBody(cartId, options),
     cache: "no-store"
   },
   "Failed to create Razorpay order"
@@ -274,7 +296,7 @@ var createCartPaymentAction = async (cartId, options = {}) => requestJson(
   {
     method: "POST",
     headers: await buildHeaders({ ...options, requireAuth: true }),
-    body: buildCartPaymentBody(cartId, options),
+    body: await buildCartPaymentBody(cartId, options),
     cache: "no-store"
   },
   "Failed to create cart payment"
@@ -929,5 +951,5 @@ var getRegionsAction = async (options = {}) => {
 };
 
 export { applyDiscountAction, buildHeaders, configureStorefront, createAddressAction, createCartAction, createCartPaymentAction, createLineItemAction, createPhonePeOrderAction, createRazorpayOrderAction, createStripePaymentIntentAction, deleteAddressAction, deleteLineItemAction, getAddressesAction, getAllTaxonsAction, getApiBaseUrl, getAvailableDiscountsAction, getCartAction, getCartByIdAction, getCurrentUserLikedProductsAction, getEnv, getLikedProductsAction, getOrderByIdAction, getOrderInvoiceAction, getOrdersAction, getOrgVideosAction, getOrganizationAction, getOrganizationId, getProductByIdAction, getProductsAction, getProductsByIdsAction, getProductsFilterAction, getRecentlyViewedProductsAction, getRegionsAction, getRelatedProductsAction, getServerToken, getStorefrontGlobalConfig, getTaxonByIdAction, getTaxonomiesAction, getTaxonomyByIdAction, getUserAction, likeProductAction, loginUser, removeDiscountAction, revalidateCacheTag, signUpUser, trackDiscountEventAction, unlikeProductAction, updateAddressAction, updateCartAction, updateCartIdLineItemsAction, updateCartPaymentAction, updateLineItemAction, updatePhonePePaymentAction, updateRazorpayPaymentAction, updateUserAction, validateCartTotal, verifyOtp, wrapJsonResponse };
-//# sourceMappingURL=chunk-KUPM7C2N.js.map
-//# sourceMappingURL=chunk-KUPM7C2N.js.map
+//# sourceMappingURL=chunk-LJY65K2I.js.map
+//# sourceMappingURL=chunk-LJY65K2I.js.map
